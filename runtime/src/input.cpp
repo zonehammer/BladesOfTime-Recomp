@@ -1479,6 +1479,13 @@ namespace blades
         }
 #endif
         (void)connected;   // player 1 is always there (keyboard / mouse)
+        // A scripted run (BLADES_AUTOPRESS) hears no real controller, so it goes the same way each time.
+        if (!Auto().steps.empty())
+        {
+            out.buttons = 0;
+            out.leftTrigger = out.rightTrigger = 0;
+            out.lx = out.ly = out.rx = out.ry = 0;
+        }
         ApplyDeadzone(out.lx, out.ly, options::StickDeadzoneLeft());
         ApplyDeadzone(out.rx, out.ry, options::StickDeadzoneRight());
         auto pushed = [](int16_t a, int16_t b) { return std::max(std::abs(int(a)), std::abs(int(b))) > 12000; };

@@ -148,6 +148,23 @@ namespace blades::data
             "  local t = ::timingMark;\r\n"
             "  if (::recomp_on(6) && t && !t.useWindOff && t.timeFromStop >= 0 && t.timeFromStop < t.coolDown)\r\n"
             "    t.timeFromStop = t.coolDown;\r\n"
+            "}\r\n"
+            // The gauge she fills and spends is the count of her hits (::hitCount), not "rage", which
+            // only Outbreak reads. One short of full: the hit that fills it earns a heal point, and
+            // that is left to the player. The moves it gives are those she has learnt, and only in
+            // a fight, as in the game's own inc_combo_count.
+            "function recomp_rage(h)\r\n"
+            "{\r\n"
+            "  if (h != ::mainHero || !::recomp_on(3))\r\n"
+            "    return;\r\n"
+            "  if (::hitCount < ::REGEN_USE_COUNT - 1)\r\n"
+            "    ::hitCount = ::REGEN_USE_COUNT - 1;\r\n"
+            "  if (!::combat_mode)\r\n"
+            "    return;\r\n"
+            "  if ((h.ComboLevel & (4 | 16 | 32 | 128)) || ::is_ability_actived(::slide_attack_ability_id))\r\n"
+            "    ::combo1_available = true;\r\n"
+            "  if (h.ComboLevel & (2 | 8 | 64 | 256))\r\n"
+            "    ::combo2_available = true;\r\n"
             "}\r\n\r\n";
         int HeroCheats(std::string& nut)
         {
@@ -157,8 +174,9 @@ namespace blades::data
                 return 0;
             nut.insert(at, "if (this == ::mainHero) ::recomp_cheats(this);\r\n    ");
             const int god = ReplaceAll(nut, "::isGodMode()", "(::isGodMode() || ::recomp_on(1))");
-            nut.insert(hero, kCheats);
-            return 1 + god;
+            const int rage = ReplaceAll(nut, "      update_combo_count(dt);", "      update_combo_count(dt);\r\n      ::recomp_rage(this);");
+            nut.insert(nut.find("class CharacterHero extends CharacterBaseHero"), kCheats);
+            return 1 + god + rage;
         }
         int OneHitCheat(std::string& nut) { return ReplaceAll(nut, "::isDevastation()", "(::isDevastation() || ::recomp_on(2))"); }
 

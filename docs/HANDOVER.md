@@ -29,6 +29,12 @@ recomp. Title ID 4B4E0838, Dagor engine, Squirrel scripts. Nothing is pushed unt
   Michelle's time rewind copies instead.
 - As Zero or Michelle, story scenes still show Ayumi: they have no scene models of their own.
 
+## The rage gauge
+
+- The gauge the player fills with hits and spends on spells is the script variable `::hitCount` (4 = first seal, 10 = second,
+  13 = a heal point), with `::combo1_available` and `::combo2_available` for the seals. `hero.rage` is a leftover that only
+  Outbreak uses: filling it does nothing in the story. Spells must be unlocked at a shrine and only work in a fight.
+
 ## Causes worth knowing for other recomps
 
 - Over-bright picture: the game reads its exposure from a small k_8 resolve on the CPU, which needs a readback.
@@ -37,8 +43,8 @@ recomp. Title ID 4B4E0838, Dagor engine, Squirrel scripts. Nothing is pushed unt
 
 ## Not checked yet
 
-- Anything after the start of the first level; Outbreak; infinite ammo and instant time rewind in play.
-- Mouse and controllers by hand (only `BLADES_AUTOPRESS`); Linux (the fiber code there has not been compiled).
+- Anything after the start of the second chapter; Outbreak; handheld PCs.
+- Linux (the fiber code there has not been compiled).
 
 ## Working on it
 

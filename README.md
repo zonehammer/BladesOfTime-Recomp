@@ -31,6 +31,7 @@ The launcher:
 |:---:|:---:|
 | <img src="docs/screenshots/launcher-general.jpg" alt="Launcher, General page"> | <img src="docs/screenshots/launcher-display.jpg" alt="Launcher, Display page"> |
 | <img src="docs/screenshots/launcher-performance.jpg" alt="Launcher, Performance page"> | <img src="docs/screenshots/launcher-controls.jpg" alt="Launcher, Controls page"> |
+| <img src="docs/screenshots/launcher-customise.jpg" alt="Launcher, Customise page"> | <img src="docs/screenshots/launcher-editor.jpg" alt="The character and weapon editor"> |
 
 The F1 menu over the running game, and the first fight:
 
@@ -54,19 +55,18 @@ The F1 menu over the running game, and the first fight:
 | **Controls** | Controllers with adjustable stick dead zones, vibration, and a controller test |
 | **Character and weapon editor** | Colour Ayumi's hair, skin, eyes and outfits, Zero, Michelle, every sword and every rifle; paint on them or put your own pictures on, in 3D, in the launcher |
 | **Outfits and swords** | Wear any of Ayumi's costumes, or play the story as Zero or Michelle, and give her swords the look of any others |
-| **Cheats** | God mode, one-hit kills, infinite rage, infinite ammo, infinite heal points and instant time rewind, all off unless you turn them on |
+| **Cheats** | God mode, one-hit kills, infinite rage (cast unlocked spells as often as you like), infinite ammo, infinite heal points and instant time rewind, all off unless you turn them on |
 | **Launcher and F1 menu** | In the game's own style; both work with a controller (Back + Start opens the F1 menu) |
 | **Saves** | Backed up when you start the game |
 | **Languages** | English, German, French, Spanish and Italian |
 
 ## Status
 
-**Early.** It starts, plays, loads and saves, and the start of the first level runs at the right speed
-from 30 to 120 FPS. Nobody has played it from start to finish yet, so please
+**First release.** It starts, plays, loads and saves, and the first chapter and part of the second have been
+played at 120 FPS without a crash. Nobody has played it from start to finish yet, so please
 [report](https://github.com/zonehammer/BladesOfTime-Recomp/issues) what you find.
 
-Not tested yet: anything after the start of the first level, the online Outbreak mode, the infinite ammo and instant
-time rewind cheats, handheld PCs and Linux.
+Not tested yet: the later chapters, the online Outbreak mode, handheld PCs and Linux.
 
 ## What's new
 
