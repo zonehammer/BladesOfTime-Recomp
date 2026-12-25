@@ -3515,6 +3515,13 @@ namespace blades::renderer
             if (const char* v = std::getenv("BLADES_READBACK_RESOLVE"))
                 readback = std::atoi(v);
             xe::gpu::d3d12::blades_readback_resolve = readback;
+            // Blades of Time sets its exposure from a 320x192 one-byte copy of the picture that it
+            // reads on the CPU every frame. Without it everything is far too bright.
+            // BLADES_READBACK_SMALL=0/1 overrides.
+            int small = GAME_BLADES;
+            if (const char* v = std::getenv("BLADES_READBACK_SMALL"))
+                small = std::atoi(v);
+            xe::gpu::d3d12::blades_readback_small = small;
         }
         // Occlusion queries: Xenia answers them with a fixed sample count.
         // BLADES_OCCLUSION_SAMPLES=<n> sets it (diagnostics: the Fracture camera).
