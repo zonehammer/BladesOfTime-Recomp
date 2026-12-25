@@ -2147,6 +2147,8 @@ namespace
                 Row("Field of view", "Horizontal, in degrees at 16:9 (wider screens see more at the sides). 59 is the game's own.");
 #elif GAME_VBFA
                 Row("Field of view", "Horizontal, in degrees at 16:9. 86 is the game's own. Higher shows more around you.");
+#elif GAME_BLADES
+                Row("Field of view", "Horizontal, in degrees at 16:9. 90 is the game's own; cutscenes keep their framing.");
 #elif GAME_QT
                 Row("Field of view", "Horizontal, in degrees at 16:9. 81 is the game's own; aiming still zooms in, and cutscenes keep their framing.");
 #elif GAME_LP2

@@ -1562,6 +1562,9 @@ namespace
 #elif GAME_VBFA
         Slider(kFov, L"Field of view", 60, 110, clampIni("field_of_view", 86, 60, 110), L"\u00B0",
                L"Horizontal, in degrees at 16:9. 86 is the game's own. Higher shows more around you.");
+#elif GAME_BLADES
+        Slider(kFov, L"Field of view", 60, 110, clampIni("field_of_view", 90, 60, 110), L"\u00B0",
+               L"Horizontal, in degrees at 16:9. 90 is the game's own; cutscenes keep their framing.");
 #else
         Slider(kFov, L"Field of view", 50, 110, clampIni("field_of_view", 59, 50, 110), L"\u00B0",
                L"Horizontal, in degrees at 16:9 (wider screens see more at the sides). 59 is the game's own.");

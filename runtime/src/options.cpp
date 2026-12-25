@@ -698,8 +698,8 @@ namespace blades::options
         // mouse look would take the mouse away from the right stick with no
         // hook to give it to.
         s_mouseDirect = false;
-#if !(GAME_DS || GAME_FR || GAME_JWSH || GAME_LP2 || GAME_QT || GAME_VBFA)   // Blades of Time: no camera hook yet
-        s_mouseNative = false;   // Dark Sector: ds_mouselook.cpp; Fracture: mouselook.cpp; Lost Planet 2: lp2_mouselook.cpp; Quantum Theory: qt_camera.cpp; Viking: blades_fps.cpp
+#if !(GAME_DS || GAME_FR || GAME_JWSH || GAME_LP2 || GAME_QT || GAME_VBFA || GAME_BLADES)
+        s_mouseNative = false;   // Dark Sector: ds_mouselook.cpp; Fracture: mouselook.cpp; Lost Planet 2: lp2_mouselook.cpp; Quantum Theory: qt_camera.cpp; Viking, Blades of Time: blades_fps.cpp
 #endif
         s_musicMode = 0;
 #if !GAME_FR
