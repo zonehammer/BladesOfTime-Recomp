@@ -223,7 +223,7 @@ namespace
     std::unordered_map<uint32_t, void*> s_fibers;
 }
 
-void sub_8297F4C0(PPCContext& ctx, uint8_t* base);   // a fiber's first call (its parameter in r31)
+extern "C" void __imp__sub_8297F4C0(PPCContext& ctx, uint8_t* base);   // a fiber's first call (its parameter in r31)
 PPC_FUNC(sub_8297F430)   // SwitchToFiber(fiber)
 {
     const uint32_t to = ctx.r3.u32, thread = PPC_LOAD_U32(ctx.r13.u32 + 256), from = PPC_LOAD_U32(thread + 356);
@@ -245,7 +245,7 @@ PPC_FUNC(sub_8297F430)   // SwitchToFiber(fiber)
                 s.ctx->r1.u64 = Word(s.base, s.fiber + 52);
                 s.ctx->r31.u64 = Word(s.base, s.fiber + 292);
                 s.ctx->lr = 0;
-                sub_8297F4C0(*s.ctx, s.base);
+                __imp__sub_8297F4C0(*s.ctx, s.base);
                 blades::Log("Fibers: %08X came to its end", s.fiber);
                 for (;;)
                     blades::os::SleepNs(1000000000ull);
