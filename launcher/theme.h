@@ -130,7 +130,7 @@ namespace blades::theme
             std::wstring upper = s.title;
             for (auto& c : upper)
                 c = wchar_t(towupper(c));
-            SetTextColor(dc, kLava);
+            SetTextColor(dc, kLavaHot);
             RECT t{ r.left + S(10), r.top + S(5), r.right - S(8), r.top + S(22) };
             DrawTextW(dc, upper.c_str(), -1, &t, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
         }
@@ -237,7 +237,7 @@ namespace blades::theme
         HWND control = HWND(lp);
         COLORREF back = msg == WM_CTLCOLORLISTBOX || msg == WM_CTLCOLOREDIT ? kPanel : BackOf(control);
         COLORREF text = !IsWindowEnabled(control)      ? kDisabled
-                        : GetPropW(control, L"frAccent") ? kLava
+                        : GetPropW(control, L"frAccent") ? kLavaHot
                         : GetPropW(control, L"frDim")    ? kDim
                                                          : kText;
         SetTextColor(dc, text);
