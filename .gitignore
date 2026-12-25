@@ -1,0 +1,37 @@
+# ---- Game data: NEVER commit anything derived from the disc ----
+/game/*
+!/game/README.md
+/generated/*
+!/generated/README.md
+*.iso
+# The originals of the pictures; the ones in use are copied to launcher/ and docs/
+/square-github-*.jpg
+/wide-banner-header-*.jpg
+*.7z
+/Blades of Time*/
+*.xex
+*.xexp
+*.pe
+
+# ---- Build output ----
+/build*/
+/out/
+/.vs/
+/.vscode/
+*.log
+__pycache__/
+/frames/
+/blades.ini
+/profile.txt
+
+# ---- Packaged builds (contain code translated from the game) ----
+/dist/
+/shaders/
+
+# Your own launcher icon instead of the project's (launcher/game.ico)
+/launcher/launcher.ico
+/blades_image.bin
+/soak/
+
+# Fetched by tools/fetch_deps.py
+/thirdparty/SDL2/

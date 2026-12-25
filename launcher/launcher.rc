@@ -1,0 +1,21 @@
+// Visual styles (Common Controls 6) and DPI awareness.
+#include <winuser.h>
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "launcher.manifest"
+
+// The icon (also the window icon): launcher/game.ico, or your own
+// launcher/launcher.ico if it exists (CMake defines BLADES_LAUNCHER_ICON).
+#ifdef BLADES_LAUNCHER_ICON
+1 ICON "launcher.ico"
+#else
+1 ICON "game.ico"
+#endif
+
+// Version info (Properties > Details): one .rc serves both the launcher and setup.
+#if defined(BLADES_VI_SETUP)
+#define BLADES_VI_DESCRIPTION "Blades of Time Recompiled Setup"
+#define BLADES_VI_FILENAME    "BladesSetup.exe"
+#else
+#define BLADES_VI_DESCRIPTION "Blades of Time Recompiled Launcher"
+#define BLADES_VI_FILENAME    "BladesLauncher.exe"
+#endif
+#include "versioninfo.rc"

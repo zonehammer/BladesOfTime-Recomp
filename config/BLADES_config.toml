@@ -1,0 +1,61 @@
+# XenonRecomp config for Blades of Time (Xbox 360). Title ID: 4B4E0838.
+# Paths are relative to this file. Build the `recompile` target to run it.
+[main]
+file_path = "../game/extracted/default.xex"
+out_directory_path = "../generated/ppc"
+switch_table_file_path = "BLADES_switch_tables.toml"
+
+skip_lr = false
+skip_msr = false
+ctr_as_local = false
+xer_as_local = false
+reserved_as_local = false
+cr_as_local = false
+non_argument_as_local = false
+non_volatile_as_local = false
+
+# Register save/restore helpers (tools/find_helpers.py on the unpacked image; each pattern
+# matches once). 
+restgprlr_14_address = 0x82973870
+savegprlr_14_address = 0x82973820
+restfpr_14_address   = 0x829745BC
+savefpr_14_address   = 0x82974570
+restvmx_14_address   = 0x82974278
+savevmx_14_address   = 0x82973FE0
+restvmx_64_address   = 0x8297430C
+savevmx_64_address   = 0x82974074
+
+# CRT setjmp/longjmp (MSVC CRT): setjmp stores f14 onwards at r3, longjmp loads them from r7.
+setjmp_address  = 0x829804A0
+longjmp_address = 0x82970FD0
+
+# Functions whose branches or switch tables leave the analyser's bounds, one entry per real
+# function (tools/find_leaf_bounds.py). None has a .pdata entry. Don't use fix_switch_bounds.py here:
+# it also takes the 8 bytes of exception data before .pdata functions for code, and an entry there
+# would hide the real function.
+functions = [
+    { address = 0x8211FA88, size = 0x64C },
+    { address = 0x8212ABD8, size = 0x64C },
+    { address = 0x821B0010, size = 0x64C },
+    { address = 0x821C5FB8, size = 0x64C },
+    { address = 0x82212B18, size = 0x64C },
+    { address = 0x822D8858, size = 0x50C },
+    { address = 0x822D8D68, size = 0x88 },
+    { address = 0x822D9578, size = 0xDC },
+    { address = 0x822E8F40, size = 0x64C },
+    { address = 0x82388E08, size = 0xD8 },
+    { address = 0x823983F0, size = 0x3FC },
+    { address = 0x82412D50, size = 0xDC },
+    { address = 0x82413760, size = 0x278 },
+    { address = 0x8242E710, size = 0x75C },
+    { address = 0x8245FA08, size = 0x1D4 },
+    { address = 0x82472DA8, size = 0xF8 },
+    { address = 0x82485790, size = 0x18C },
+    { address = 0x824A5A70, size = 0x164 },
+    { address = 0x82822388, size = 0x124 },
+    { address = 0x828225E0, size = 0xD0 },
+    { address = 0x828226B0, size = 0x25C },
+    { address = 0x8285B2A0, size = 0xE0 },
+    { address = 0x8295EFC0, size = 0x270 },
+    { address = 0x8297F430, size = 0x4 },
+]
