@@ -145,6 +145,10 @@ namespace blades::options
             // 30 FPS on the console; 60 on a PC with 60 Hz vblanks), and times its
             // world from the clock. The vblank rate is the cap: 30 by default.
             renderer::SetVsyncRate(uint32_t(fps));
+#elif GAME_BLADES
+            // Blades of Time: one present per vblank, and the world moves by real time
+            // (blades_fps.cpp).
+            renderer::SetVsyncRate(uint32_t(fps));
 #else
             // Conan presents every second vblank (its 30 FPS on the console), so the
             // guest vblank runs at twice the frame rate. Its game timing follows
@@ -183,7 +187,7 @@ namespace blades::options
             // Fracture has no frame limiter of its own: it presents every second guest vblank,
             // so pacing runs the vblank at the paced rate instead.
             // Games with one present per vblank (above) run it at the paced rate itself.
-            constexpr double kVblanksPerFrame = GAME_DS ? 1.0 : 2.0;
+            constexpr double kVblanksPerFrame = GAME_DS || GAME_BLADES ? 1.0 : 2.0;
 #if GAME_DWG3
             // The vblank keeps the game's 60, at the display's exact 60th with V-Sync.
             if (paced > 0 && std::abs(hz / std::round(hz / 60) - 60) < 0.3)

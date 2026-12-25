@@ -70,6 +70,7 @@ namespace blades::os
 
     // Time
     uint64_t MonotonicNs();
+    void ShortSleep();   // about half a millisecond, or a yield where the system has no such timer
     uint64_t SystemTimeFileTime();              // 100 ns units since 1601-01-01 UTC
 
     // Fatal-fault reporting (access violations etc. are translated to guest addresses).

@@ -3579,6 +3579,8 @@ namespace blades::renderer
 #endif
         xe::gpu::blades_gpu_progress = renderer_host::GpuProgress;
         xe::gpu::blades_log_hook = [](const char* text) { renderer_host::Log(text); };
+        if (!std::getenv("BLADES_GPU_SPIN"))   // a test: the graphics thread never sleeps
+            xe::gpu::blades_long_wait_hook = [] { blades::os::ShortSleep(); };
         xe::gpu::blades_register_sync_hook = [] { renderer_host::RequestRegisterSync(); };
         s_processor = std::make_unique<xe::cpu::Processor>(s_memory.get());
         s_kernel = std::make_unique<xe::kernel::KernelState>(titleId);
