@@ -534,14 +534,14 @@ namespace blades::customise
         for (HWND h : s.hidden)
             ShowWindow(h, SW_HIDE);
         ui::PaintSection(L"Customise", 0, 1);
-        s.view = CreateWindowExW(0, L"BladesCustomiseView", L"", WS_CHILD | WS_VISIBLE, K(20), K(190), K(664), K(762), window,
+        s.view = CreateWindowExW(0, L"BladesCustomiseView", L"", WS_CHILD | WS_VISIBLE, K(20), K(276), K(664), K(662), window,
                                  reinterpret_cast<HMENU>(intptr_t(kView)), instance, nullptr);
         s.rows.push_back(s.view);
 
-        constexpr float kPitch = 49;   // a little closer than the launcher's: one row more
+        constexpr float kPitch = 56, kX = 700, kW = 1196;   // beside the view
         float y = ui::kPanelY;
         auto row = [&](Kind kind, int id, const wchar_t* label, const wchar_t* help) {
-            HWND h = ui::Make(window, kind, id, label, ui::kPanelX, y, ui::kRowW, kPitch, help);
+            HWND h = ui::Make(window, kind, id, label, kX, y, kW, kPitch, help);
             y += kPitch;
             s.rows.push_back(h);
             return Data(h);
@@ -583,10 +583,10 @@ namespace blades::customise
         row(Kind::Check, kBoth, L"Both sides at once", L"What you paint on one half also goes on the other.");
         row(Kind::Button, kPicture, L"Picture", L"A picture of yours to put on: a tattoo, a pattern. A PNG with a see-through background works best.")->button = L"Choose";
         row(Kind::Button, kUndo, L"Undo", L"Takes back the last stroke or picture (Ctrl+Z).")->button = L"Take back";
-        s.rows.push_back(ui::Make(window, Kind::Foot, kBack, L"Back", 66, 984, 220, 60, L"Back to the launcher's options."));
-        s.rows.push_back(ui::Make(window, Kind::Foot, kAgain, L"Start over", 316, 984, 260, 60, L"Takes the colours and the paint off what is shown."));
-        s.rows.push_back(ui::Make(window, Kind::Foot, kRemove, L"Original game", 606, 984, 300, 60, L"Deletes all your colours and paint: everything is as the game has it."));
-        s.rows.push_back(ui::Make(window, Kind::Play, kSave, L"Save", 1530, 972, 320, 84, L"Puts your colours and paint in the game."));
+        s.rows.push_back(ui::Make(window, Kind::Foot, kBack, L"Back", 84, 984, 240, 60, L"Back to the launcher's options."));
+        s.rows.push_back(ui::Make(window, Kind::Foot, kAgain, L"Start over", 344, 984, 280, 60, L"Takes the colours and the paint off what is shown."));
+        s.rows.push_back(ui::Make(window, Kind::Foot, kRemove, L"Original game", 644, 984, 320, 60, L"Deletes all your colours and paint: everything is as the game has it."));
+        s.rows.push_back(ui::Make(window, Kind::Play, kSave, L"Save", 1500, 970, 380, 90, L"Puts your colours and paint in the game."));
 
         s.padEnter = launcher_pad::s_host.tabEnter;
         launcher_pad::s_host.tabEnter = VK_RETURN;   // A opens the first row, too

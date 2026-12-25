@@ -358,7 +358,7 @@ namespace
     {
         using namespace blades::ui;
         const auto& rows = s_sections.back().rows;
-        const float pitch = std::min(kRowH, 548.0f / float(rows.size()));
+        const float pitch = std::min(kRowH, kPanelH / float(rows.size()));
         for (size_t i = 0; i < rows.size(); i++)
         {
             const float y = kPanelY + pitch * float(i);
@@ -402,8 +402,8 @@ namespace
         {
             HWND tab = Item(kTabFirst + i);
             Data(tab)->on = i == s_section;
-            // The game's list down the left (menu_ui.h kListY / kListPitch).
-            SetWindowPos(tab, nullptr, 0, K(ItemY(i, count) - kListPitch * 0.45f), K(kListW), K(kListPitch * 0.9f), SWP_NOZORDER | SWP_NOACTIVATE);
+            // The game's list down the right (menu_ui.h kListY / kListPitch).
+            SetWindowPos(tab, nullptr, K(kListX), K(ItemY(i, count) - kListPitch * 0.45f), K(1920) - K(kListX), K(kListPitch * 0.9f), SWP_NOZORDER | SWP_NOACTIVATE);
             for (HWND row : s_sections[size_t(i)].rows)
                 ShowWindow(row, i == s_section ? SW_SHOWNA : SW_HIDE);
         }
@@ -503,6 +503,7 @@ namespace
 
     void PaintBackground()
     {
+        blades::gameart::Disc() = FindGame() / "";   // the game's own menu artwork
         HBITMAP art = nullptr;
         for (const char* name : { "launcher_banner.png", "launcher_banner.jpg", "launcher_banner.jpeg" })
             if (!art && fs::exists(s_dir / name))
@@ -1733,11 +1734,11 @@ namespace
         Button(kAchievements, L"Achievements", L"Show", L"What you have unlocked so far.");
 
         blades::ui::Make(s_window, Kind::Help, kHelp, L"", blades::ui::kHelpX, blades::ui::kHelpY, blades::ui::kHelpW, blades::ui::kHelpH);
-        blades::ui::Make(s_window, Kind::Foot, kHandheld, L"Handheld preset", 66, 984, 296, 60,
+        blades::ui::Make(s_window, Kind::Foot, kHandheld, L"Handheld preset", 84, 984, 320, 60,
                       L"For handheld PCs (Ryzen Z1 Extreme and similar): 720p upscaled with AMD FSR, FXAA, 40 FPS, V-Sync on, shaders built before play.");
-        blades::ui::Make(s_window, Kind::Note, kUpdateText, L"", 384, 976, 1130, 36);
-        blades::ui::Make(s_window, Kind::Note, kStatus, L"", 384, 1016, 1130, 36);
-        blades::ui::Make(s_window, Kind::Play, kPlay, L"Play", 1530, 972, 320, 84, L"Saves your settings and starts Blades of Time.");
+        blades::ui::Make(s_window, Kind::Note, kUpdateText, L"", 440, 974, 1060, 36);
+        blades::ui::Make(s_window, Kind::Note, kStatus, L"", 440, 1016, 1060, 36);
+        blades::ui::Make(s_window, Kind::Play, kPlay, L"Play", 1500, 970, 380, 90, L"Saves your settings and starts Blades of Time.");
         for (int i = int(s_sections.size()); i-- > 0;)   // the sections come first for Tab and the arrow keys
             SetWindowPos(Item(kTabFirst + i), HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         ShowSection(0);

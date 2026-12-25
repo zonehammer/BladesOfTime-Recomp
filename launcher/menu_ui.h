@@ -1,7 +1,8 @@
-// The launcher's window, in the same style as the F1 menu in the game (xenia_bridge.cpp,
-// DrawSettings), after Blades of Time's own menus: the open section's name in
-// large gold letters over a fine line, the sections down the left with the game's gold spear
-// beside the chosen one, the options in a dark see-through panel, over the project's picture.
+// The launcher's window, laid out as Blades of Time's own menus and drawn with their artwork and
+// letters (gameart.h, from the player's disc; plain shapes without it): the open section's
+// name large at the top left, the logo at the top right, the sections down the right as the main
+// menu's list, the options between two fine gold lines as the chapter screen's. The F1 menu in
+// the game (xenia_bridge.cpp, DrawSettings) has the same page.
 // Positions are in units of a 1920 x 1080 page; K() scales them to the window.
 //
 // Every option is one child control of the class below, so Tab, the arrow keys and
@@ -9,6 +10,7 @@
 // stands for: CB_* (a list), BM_*CHECK (on / off) and TBM_* (a slider).
 #pragma once
 
+#include "gameart.h"
 #include "theme.h"
 
 #include <objidl.h>
@@ -36,7 +38,8 @@ namespace blades::ui
     // The colours of the game's menus, as the F1 menu's: dark glass, pale gold and dark red.
     constexpr COLORREF kBlack = RGB(8, 7, 7), kCoal = RGB(20, 17, 17), kSilver = RGB(198, 180, 148), kSilverDim = RGB(120, 98, 68),
                        kBone = RGB(238, 222, 192), kOff = RGB(120, 110, 96), kWhite = RGB(255, 255, 255), kIce = RGB(240, 200, 130),
-                       kGold = RGB(200, 156, 92), kTitleGold = RGB(244, 218, 164), kGlow = RGB(74, 22, 14);
+                       kGold = RGB(200, 156, 92), kTitleGold = RGB(244, 218, 164), kGlow = RGB(74, 22, 14),
+                       kItem = RGB(255, 225, 179), kOption = RGB(255, 205, 126), kOptionLit = RGB(255, 255, 85);   // a choice; a value, and the chosen one's
     constexpr float kPi = 3.14159265f;
 
     inline float s_k = 0.5625f;   // pixels per unit of the 1920 x 1080 layout
@@ -228,43 +231,87 @@ namespace blades::ui
             Arc(x, y, r * 0.44f, std::max(1.0f, r * 0.16f), light);
             Disc(x, y, r * 0.16f, mid);
         }
-        // The head of the page: darker glass, a fine gold line under it. Returns where the middle
-        // of a title goes.
-        float Band(float h_)
+        // A part of the game's artwork, stretched. tint: over its own colours.
+        void Picture(const gameart::Sheet& s, float sx0, float sy0, float sx1, float sy1, float x0, float y0, float x1, float y1, COLORREF tint = RGB(255, 255, 255), float a = 1)
         {
-            const float W = float(w), u = std::max(1.0f, std::floor(2 * s_k));
-            Shade(0, 0, W, h_, kBlack, 0.80f, kBlack, 0.55f);
-            Rect(0, std::floor(h_) - u, W, u, kGold, 0.60f);
-            return h_ * 0.5f;
+            Finish();
+            const float r = GetRValue(tint) / 255.0f, gr = GetGValue(tint) / 255.0f, b = GetBValue(tint) / 255.0f;
+            gameart::Stretch(s, sx0, sy0, sx1, sy1, x0, y0, x1, y1, w, h, [&](int x, int y, float pr, float pg, float pb, float pa) {
+                Blend(x, y, RGB(BYTE(pr * r), BYTE(pg * gr), BYTE(pb * b)), pa * a);
+            });
         }
-        // Either side of a title: the spear, pointing away from it.
-        void TitlePlate(float x, float y, float halfW, float half)
+        void Picture(const gameart::Piece& p, float x0, float y0, float x1, float y1, COLORREF tint = RGB(255, 255, 255), float a = 1)
         {
-            for (float side : { -1.0f, 1.0f })
-                Spear(x + side * halfW, y, half * 0.62f, side);
+            Picture(gameart::Get().menu, p.x, p.y, p.x + p.w, p.y + p.h, x0, y0, x1, y1, tint, a);
         }
-        // A button: dark red in a gold edge, brighter when chosen.
+        // The game's strip behind the chosen item: from x0, where it fades in, to x1 (where it
+        // fades out again, or runs off the edge); lines: between its two gold lines. emblem: where
+        // the middle of the gold emblem goes, or below 0 for none.
+        void Strip(float x0, float x1, float mid, float lines, float emblem, bool out, float a = 1)
+        {
+            using namespace gameart;
+            const Sheet& s = Get().select;
+            const float z = lines / kStripLines, y0 = mid - 32 * z, y1 = y0 + 64 * z;
+            if (!s.w)
+            {
+                Lit(x0, mid - lines / 2, x1 - x0, lines, a);
+                if (emblem >= 0)
+                    Spear(emblem, mid, lines * 0.62f, 1);
+                return;
+            }
+            float left = x0, right = x1;
+            const float fade = std::min((kEmblemFrom - 4 - kStripFrom) * z, (x1 - x0) * (out ? 0.5f : 1.0f));
+            left += fade;
+            if (out)
+                right -= fade;
+            if (emblem >= 0)
+                left = std::min(left, emblem - (kEmblemMid - kEmblemFrom) * z);
+            Picture(s, kStripFrom, 0, kEmblemFrom - 4, 64, x0, y0, left, y1, RGB(255, 255, 255), a);
+            float from = left;
+            if (emblem >= 0)
+            {
+                const float e0 = emblem - (kEmblemMid - kEmblemFrom) * z, e1 = emblem + (kEmblemTo - kEmblemMid) * z;
+                if (e0 > from)
+                    Picture(s, kEmblemTo + 8, 0, kStripTo, 64, from, y0, e0, y1, RGB(255, 255, 255), a);
+                Picture(s, kEmblemFrom, 0, kEmblemTo, 64, e0, y0, e1, y1, RGB(255, 255, 255), a);
+                from = e1;
+            }
+            if (right > from)
+                Picture(s, kEmblemTo + 8, 0, kStripTo, 64, from, y0, right, y1, RGB(255, 255, 255), a);
+            if (out)
+                Picture(s, kEmblemFrom - 4, 0, kStripFrom, 64, right, y0, x1, y1, RGB(255, 255, 255), a);
+        }
+        // A button, as the chapter screen's choice of difficulty: a dark red strip between two gold
+        // lines that die away at both ends, the ornaments on them once it is chosen.
         void Plate(float x, float y, float w_, float h_, bool hot, bool enabled = true)
         {
-            const float a = enabled ? 1.0f : 0.45f;
+            using namespace gameart;
             hot = hot && enabled;
-            const COLORREF edge = hot ? RGB(112, 34, 20) : RGB(34, 14, 11), core = hot ? RGB(158, 58, 32) : RGB(62, 24, 17);
-            Shade(x, y, w_, h_ / 2, edge, a, core, a);
-            Shade(x, y + h_ / 2, w_, h_ / 2, core, a, edge, a);
-            Gdiplus::Pen pen(C(hot ? kTitleGold : kGold, a), std::max(1.0f, 1.6f * s_k));
-            g->DrawRectangle(&pen, x, y, w_, h_);
+            const float a = !enabled ? 0.35f : hot ? 1.0f : 0.85f, u = std::max(1.0f, std::floor(2 * s_k)), in = w_ * 0.22f;
+            auto band = [&](float y0, float tall, COLORREF c, float strong) {
+                Fade(x, y0, in, tall, c, 0, c, strong);
+                Rect(x + in, y0, w_ - in * 2, tall, c, strong);
+                Fade(x + w_ - in, y0, in, tall, c, strong, c, 0);
+            };
+            y = std::floor(y), h_ = std::floor(h_);
+            band(y, h_, hot ? RGB(96, 30, 18) : RGB(26, 12, 10), 0.8f * a);
+            band(y, u, kGold, (hot ? 1.0f : 0.55f) * a);
+            band(y + h_ - u, u, kGold, (hot ? 1.0f : 0.55f) * a);
+            if (!hot || !Get().menu.w)
+                return;
+            // The picture's lines are at 8.5 and 32.5 of its 41; the ornaments on them 130 to 250 of its 379.
+            const float z = std::min(s_k, h_ / 40), mid = x + w_ / 2, from = kMiddle.x + 146, to = kMiddle.x + 234, half = 44 * z;
+            Picture(Get().menu, from, 0, to, 18, mid - half, y + u / 2 - 8.5f * z, mid + half, y + u / 2 + 9.5f * z);
+            Picture(Get().menu, from, 23, to, 41, mid - half, y + h_ - u / 2 - 9.5f * z, mid + half, y + h_ - u / 2 + 8.5f * z);
         }
-        // Dark glass in a fine gold line, a diamond at each corner (or, for a bar, at each end).
-        void Frame(float x, float y, float w_, float h_, float dark, bool bar = false)
+        // The arrow at either side of a value: the game's.
+        void Arrow(float x, float y, float s, int dir)
         {
-            const float u = std::max(1.0f, std::floor(2 * s_k)), r = 9 * s_k;
-            Shade(x, y, w_, h_ / 2, kBlack, dark, RGB(18, 14, 14), dark);
-            Shade(x, y + h_ / 2, w_, h_ / 2, RGB(18, 14, 14), dark, kBlack, dark);
-            Gdiplus::Pen outer(C(RGB(0, 0, 0), 0.8f), u * 3), inner(C(kGold, 0.60f), u);
-            g->DrawRectangle(&outer, x, y, w_, h_);
-            g->DrawRectangle(&inner, x, y, w_, h_);
-            for (int i = 0; i < (bar ? 2 : 4); i++)
-                Knot(i & 1 ? x + w_ : x, bar ? y + h_ / 2 : i & 2 ? y + h_ : y, r);
+            using namespace gameart;
+            if (!Get().menu.w)
+                Chevron(x, y, s, dir, kIce);
+            else
+                Picture(dir < 0 ? kArrowL : kArrowR, x - s * 1.4f, y - s, x + s * 1.4f, y + s, kOptionLit);
         }
     };
 
@@ -309,8 +356,24 @@ namespace blades::ui
         return *f;
     }
     struct Style { float size; };   // units
+    // The game's own letters, when they are there and have all of the text.
+    inline const gameart::Face* GameFace(const std::wstring& text, float px)
+    {
+        const gameart::Face* face = gameart::Get().For(px);
+        for (wchar_t c : text)
+            if (face && (c < 32 || c > 126 || !face->glyph[size_t(c)].there))
+                return nullptr;
+        return face;
+    }
     inline float Width(const std::wstring& text, const Style& s)
     {
+        if (const gameart::Face* face = GameFace(text, s.size * s_k))
+        {
+            float steps = 0;
+            for (wchar_t c : text)
+                steps += float(face->glyph[size_t(c)].step);
+            return steps * s.size * s_k / face->em;
+        }
         static Canvas c(1, 1);
         float w = 0;
         for (auto& [run, figures] : Runs(text))
@@ -322,13 +385,27 @@ namespace blades::ui
         return w;
     }
     // y is the middle of the capitals; smaller if it is wider than `room` (0: no limit). Returns the width.
-    inline float Text(Canvas& c, Style s, float x, float y, float room, const Gdiplus::Brush& brush, const std::wstring& text, UINT align = TA_LEFT)
+    inline float Text(Canvas& c, Style s, float x, float y, float room, COLORREF col, const std::wstring& text, UINT align = TA_LEFT, float a = 1)
     {
         float w = Width(text, s);
         while (room > 0 && w > room && s.size > 15)
             s.size -= 1, w = Width(text, s);
         x = align == TA_CENTER ? x - w / 2 : align == TA_RIGHT ? x - w : x;
         const float px = s.size * s_k, foot = std::round(y + px * 0.32f);   // on a whole pixel: crisp feet
+        if (const gameart::Face* face = GameFace(text, px))
+        {
+            const float z = px / face->em;
+            for (wchar_t ch : text)
+            {
+                const gameart::Glyph& g = face->glyph[size_t(ch)];
+                if (g.w)
+                    c.Picture(gameart::Get().letters, float(g.x), float(g.y), float(g.x + g.w), float(g.y + g.h), x + float(g.left) * z, foot + float(g.top) * z,
+                              x + float(g.left + g.w) * z, foot + float(g.top + g.h) * z, col, a);
+                x += float(g.step) * z;
+            }
+            return w;
+        }
+        Gdiplus::SolidBrush brush(C(col, a));
         for (auto& [run, figures] : Runs(text))
         {
             Gdiplus::Font& font = Font(px, figures);
@@ -341,11 +418,6 @@ namespace blades::ui
             x += box.Width;
         }
         return w;
-    }
-    inline float Text(Canvas& c, Style s, float x, float y, float room, COLORREF col, const std::wstring& text, UINT align = TA_LEFT, float a = 1)
-    {
-        Gdiplus::SolidBrush brush(C(col, a));
-        return Text(c, s, x, y, room, brush, text, align);
     }
     inline std::wstring Upper(std::wstring s)
     {
@@ -365,18 +437,24 @@ namespace blades::ui
     }
 
     // ---- The page behind it all ----
-    constexpr float kBandH = 178, kArtW = 1920, kArtH = 1080 - kBandH;   // the picture fills the page under the band
-    constexpr float kPanelX = 738, kPanelY = 404, kRowW = 1110, kRowH = 53;
-    // Where a row's value starts and how wide it is; how long a slider is.
-    constexpr float kValueX = 480, kValueW = 622, kSliderX = kValueX + 40, kSliderW = 440;
+    constexpr float kArtW = 1920, kArtH = 1080;   // the picture fills the page
+    constexpr float kLineTop = 262, kLineFoot = 950;   // the fine gold lines, from side to side
+    constexpr float kPanelX = 56, kPanelY = 284, kRowW = 1330, kRowH = 53, kPanelH = 646;
+    // In a row w pixels wide, where the emblem of the chosen one goes; the name ends before it, the
+    // value starts after it. How long a slider is and where.
+    inline float AxisOf(float w) { return w * 0.44f; }
+    inline float ValueX(float w) { return AxisOf(w) + 128 * s_k; }
+    inline float ValueW(float w) { return w - ValueX(w) - 16 * s_k; }
+    inline float SliderX(float w) { return ValueX(w) + 46 * s_k; }
+    inline float SliderW(float w) { return ValueW(w) - 200 * s_k; }
 
     inline std::unique_ptr<Canvas> s_page, s_wall;   // without / with the open section
-    // The sections: a list down the left, the chosen one lit.
-    constexpr float kListW = 640, kListY = 392, kListPitch = 70;
-    // The help line: over the top of the panel (as the F1 menu).
-    constexpr float kHelpX = 708, kHelpY = 326, kHelpW = 1182, kHelpH = 52;
-    
-    inline float ItemY(int i, int count) { (void)count; return kListY + (float(i) + 0.5f) * kListPitch; }
+    // The sections: a list down the right, as the main menu's, the chosen one's strip off the edge.
+    constexpr float kListX = 1390, kListW = 530, kListY = 296, kListPitch = 70, kListText = 318, kListEmblem = 396;
+    // The help line: under the section's name.
+    constexpr float kHelpX = 96, kHelpY = 176, kHelpW = 1270, kHelpH = 72;
+
+    inline float ItemY(int i, int count) { return kListY + (float(i) + 0.5f) * std::min(kListPitch, 640.0f / float(std::max(1, count))); }
 
     // art: the project's picture (kArtW x kArtH units), or null.
     inline void PaintPage(HBITMAP art, const std::wstring& version)
@@ -384,35 +462,45 @@ namespace blades::ui
         s_page = std::make_unique<Canvas>(K(1920), K(1080));
         s_wall = std::make_unique<Canvas>(K(1920), K(1080));
         Canvas& c = *s_page;
-        const float k = s_k, W = float(c.w), H = float(c.h);
+        const float k = s_k, W = float(c.w), H = float(c.h), top = std::floor(kLineTop * k), foot = std::floor(kLineFoot * k), u = std::max(1.0f, std::floor(2 * k));
         c.Shade(0, 0, W, H, RGB(34, 36, 42), 1, kBlack, 1);
         DIBSECTION d{};
         if (art && c.bits && GetObjectW(art, sizeof(d), &d) && d.dsBm.bmBits && d.dsBm.bmBitsPixel == 32)
         {
-            c.Finish();
-            const uint8_t* from = static_cast<const uint8_t*>(d.dsBm.bmBits);
-            const int top = K(kBandH);
-            for (int y = 0; y < std::min<int>(d.dsBm.bmHeight, c.h - top); y++)
-                for (int x = 0; x < std::min<int>(d.dsBm.bmWidth, c.w); x++)
-                {
-                    const uint8_t* p = from + size_t(y) * d.dsBm.bmWidthBytes + size_t(x) * 4;
-                    c.Blend(x, y + top, RGB(p[2], p[1], p[0]), 1);
-                }
+            // As it is over and under the lines, out of focus between them: the game's own pause
+            // menu has the scene behind it so.
+            Gdiplus::Bitmap whole(d.dsBm.bmWidth, d.dsBm.bmHeight, d.dsBm.bmWidthBytes, PixelFormat32bppRGB, static_cast<BYTE*>(d.dsBm.bmBits));
+            c.g->DrawImage(&whole, 0, 0, c.w, c.h);
+            Gdiplus::Bitmap tiny(20, 11, PixelFormat32bppRGB);
+            {
+                Gdiplus::Graphics g(&tiny);
+                g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBilinear);
+                g.DrawImage(&whole, 0, 0, 20, 11);
+            }
+            Gdiplus::ImageAttributes edge;
+            edge.SetWrapMode(Gdiplus::WrapModeTileFlipXY);
+            c.g->SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+            c.g->SetClip(Gdiplus::RectF(0, top, W, foot - top));
+            c.g->DrawImage(&tiny, Gdiplus::RectF(0, 0, W, H), 0, 0, 20, 11, Gdiplus::UnitPixel, &edge);
+            c.g->ResetClip();
         }
-        // Dark behind the menu: the picture's own lettering would run through the options.
-        c.Shade(0, 330 * k, W, 230 * k, kBlack, 0, kBlack, 1);
-        c.Rect(0, 560 * k, W, H - 560 * k, kBlack, 1);
-        c.Fade(0, 0, 900 * k, H, kBlack, 0.62f, kBlack, 0);
-        c.Frame((kPanelX - 30) * k, (kPanelY - 14) * k, (1890 - kPanelX + 30) * k, (948 - kPanelY + 14) * k, 0.60f);
-        c.Frame(30 * k, 962 * k, 1860 * k, 104 * k, 0.66f, true);
-        const float y = c.Band(kBandH * k);
-        Carved(c, 30, 34 * k, y - 19 * k, kTitleGold, L"Blades of Time");
-        Text(c, { 25 }, 34 * k, y + 21 * k, 0, kSilver, L"Recompiled for PC");
-        Text(c, { 24 }, 1886 * k, y, 0, kSilver, version, TA_RIGHT);
+        c.Rect(0, top, W, foot - top, kBlack, 0.62f);
+        c.Fade(0, 0, W * 0.8f, top, kBlack, 0.88f, kBlack, 0.35f);
+        c.Shade(0, top * 0.55f, W * 0.8f, top * 0.45f, kBlack, 0, kBlack, 0.45f);
+        c.Rect(W * 0.8f, 0, W * 0.2f + 1, top, kBlack, 0.35f);
+        c.Rect(0, foot, W, H - foot, kBlack, 0.72f);
+        c.Fade(kListX * k, top, W - kListX * k, foot - top, kBlack, 0, kBlack, 0.45f);
+        c.Rect(0, top, W, u, kGold, 0.75f);
+        c.Rect(0, foot, W, u, kGold, 0.75f);
+        if (const gameart::Sheet& logo = gameart::Get().logo; logo.w)
+            c.Picture(logo, 0, 0, 512, 256, 1436 * k, 6 * k, 1864 * k, 220 * k);
+        else
+            Carved(c, 46, 1650 * k, 112 * k, kTitleGold, L"Blades of Time", TA_CENTER, 430 * k);
+        Text(c, { 23 }, 1650 * k, 234 * k, 0, kSilver, L"Recompiled for PC   " + version, TA_CENTER);
         c.Finish();
     }
 
-    // The page with its section open: the section's name between two spears.
+    // The page with its section open: the section's name.
     inline void PaintSection(const std::wstring& name, int index, int count)
     {
         (void)index;
@@ -421,11 +509,9 @@ namespace blades::ui
             return;
         Canvas& c = *s_wall;
         c.Copy(*s_page, 0, 0);
-        const float k = s_k, y = kBandH * 0.5f * k, half = Width(name, { 74 }) / 2;
-        c.TitlePlate(960 * k, y, half + 62 * k, 38 * k);
-        const float drop = std::max(1.0f, 3 * k);
-        Text(c, { 74 }, 960 * k + drop, y + drop, 0, kBlack, name, TA_CENTER, 0.8f);
-        Text(c, { 74 }, 960 * k, y, 0, kTitleGold, name, TA_CENTER);
+        const float k = s_k, drop = std::max(1.0f, 3 * k);
+        Text(c, { 84 }, 96 * k + drop, 112 * k + drop, 0, kBlack, name, TA_LEFT, 0.8f);
+        Text(c, { 84 }, 96 * k, 112 * k, 0, kTitleGold, name);
         c.Finish();
     }
 
@@ -443,6 +529,12 @@ namespace blades::ui
     };
     inline RowData* Data(HWND h) { return reinterpret_cast<RowData*>(GetWindowLongPtrW(h, GWLP_USERDATA)); }
 
+    inline bool IsRow(HWND h)
+    {
+        wchar_t name[32] = {};
+        return GetClassNameW(h, name, 32) && !wcscmp(name, kClass);
+    }
+
     inline HWND s_lit = nullptr, s_help = nullptr;   // the chosen row; where its help goes
     inline std::wstring s_sectionHelp;
 
@@ -455,6 +547,10 @@ namespace blades::ui
         for (HWND h : { before, row })
             if (h && IsWindow(h))
                 InvalidateRect(h, nullptr, FALSE);
+        if (HWND any = row ? row : before; any && IsWindow(any))   // the open section: it has the emblem or gives it away
+            for (HWND h = GetWindow(GetParent(any), GW_CHILD); h; h = GetWindow(h, GW_HWNDNEXT))
+                if (RowData* t = Data(h); t && IsRow(h) && t->kind == Kind::Tab && t->on)
+                    InvalidateRect(h, nullptr, FALSE);
         RowData* d = row ? Data(row) : nullptr;
         if (s_help)
             SetWindowTextW(s_help, d && !d->help.empty() ? d->help.c_str() : s_sectionHelp.c_str());
@@ -481,85 +577,88 @@ namespace blades::ui
 
         if (d.kind == Kind::Help)
         {
-            // Centred over the panel; one line, or two smaller ones.
-            c.Fade(0, 0, w / 2, h, kBlack, 0, kBlack, 0.62f);
-            c.Fade(w / 2, 0, w / 2, h, kBlack, 0.62f, kBlack, 0);
-            const float room = w - 60 * k;
-            if (Style s{ 26 }; Width(text, s) <= room)
-                Text(c, s, w / 2, mid, 0, kWhite, text, TA_CENTER);
+            // One line, or two smaller ones.
+            if (Style s{ 27 }; Width(text, s) <= w)
+                Text(c, s, 0, 24 * k, 0, kItem, text);
             else
             {
-                s.size = 22;
-                size_t cut = text.rfind(L' ', text.size() / 2 + 8);
-                cut = cut == std::wstring::npos ? text.size() : cut;
-                Text(c, s, w / 2, mid - 12 * k, room, kWhite, text.substr(0, cut), TA_CENTER);
-                Text(c, s, w / 2, mid + 12 * k, room, kWhite, text.substr(std::min(cut + 1, text.size())), TA_CENTER);
+                s.size = 24;
+                size_t cut = text.size();
+                while (cut != std::wstring::npos && cut && Width(text.substr(0, cut), s) > w)
+                    cut = text.rfind(L' ', cut - 1);
+                cut = cut == std::wstring::npos || !cut ? text.size() : cut;
+                Text(c, s, 0, 17 * k, w, kItem, text.substr(0, cut));
+                Text(c, s, 0, 49 * k, w, kItem, text.substr(std::min(cut + 1, text.size())));
             }
             return;
         }
         if (d.kind == Kind::Note)
         {
-            Text(c, { 25 }, 0, mid, w, kBone, text);
+            Text(c, { 24 }, 0, mid, w, kBone, text);
             return;
         }
         if (d.kind == Kind::Tab)
         {
+            // The strip on the open one, the emblem too unless an option has it.
+            const RowData* other = s_lit ? Data(s_lit) : nullptr;
+            const bool away = other && other->kind != Kind::Tab && other->kind != Kind::Foot && other->kind != Kind::Play;
             if (d.on || lit)
-                c.Lit(30 * k, h * 0.12f, w - 30 * k, h * 0.76f, d.on ? 1 : 0.45f);
-            // Right-aligned beside the spear, as the main menu's.
-            if (d.on)
-                c.Spear(w - 108 * k, mid, 21 * k, 1);
-            Carved(c, 38, w - 170 * k, mid, d.on || lit ? kWhite : kBone, text, TA_RIGHT, w - 200 * k);
+                c.Strip(0, w + 4, mid, 40 * k, d.on && !away ? kListEmblem * k : -1, false, d.on ? 1 : 0.5f);
+            Carved(c, 32, kListText * k, mid, d.on || lit ? kWhite : kItem, text, TA_RIGHT, (kListText - 20) * k);
             return;
         }
         if (d.kind == Kind::Foot || d.kind == Kind::Play)
         {
             const bool play = d.kind == Kind::Play;
-            c.Plate(u, u, w - 2 * u, h - 2 * u, lit, enabled);
+            const float tall = (play ? 58 : 42) * k;
+            c.Plate(u, mid - tall / 2, w - 2 * u, tall, lit, enabled);
             if (play)
-                Carved(c, 50, w / 2, mid, enabled ? kWhite : kOff, text, TA_CENTER);
+                Carved(c, 46, w / 2, mid, !enabled ? kOff : lit ? kWhite : kTitleGold, text, TA_CENTER);
             else
-                Text(c, { 28 }, w / 2, mid, w - 30 * k, !enabled ? kOff : lit ? kWhite : kBone, text, TA_CENTER);
+                Text(c, { 28 }, w / 2, mid, w - 30 * k, !enabled ? kOff : lit ? kWhite : kItem, text, TA_CENTER);
             return;
         }
 
-        // An option: its name up to the middle, the value after it; the chosen one is lit.
-        const float vx = kValueX * k, vw = kValueW * k;
+        // An option: its name, the emblem of the chosen one, its value.
+        const float axis = AxisOf(w), vx = ValueX(w), vw = ValueW(w), y = mid;
         if (lit)
-            c.Lit(4 * k, h * 0.07f, w - 8 * k, h * 0.86f);
-        const float y = mid - k;
-        const Style name{ 29 }, plain{ 28 };
-        Text(c, name, vx - 26 * k, y, (kValueX - 60) * k, !enabled ? kOff : lit ? kWhite : kBone, text, TA_RIGHT);
-        const COLORREF ink = lit ? kWhite : kBone;
+            c.Strip(0, w, mid, std::min(38 * k, h * 0.8f), axis, true);
+        const Style name{ 30 }, plain{ 29 };
+        Text(c, name, axis - 72 * k, y, axis - 80 * k, !enabled ? kOff : lit ? kWhite : kItem, text, TA_RIGHT);
+        const COLORREF ink = !enabled ? kOff : lit ? kOptionLit : kOption;
         if (d.kind == Kind::Slider)
         {
-            // A bar: gold in a thin gold case, a diamond at either end.
-            const float sx = kSliderX * k, full = kSliderW * k, x = sx + full * float(d.value - d.lo) / float(std::max(1, d.hi - d.lo)), t = std::round(8 * k), n = std::max(1.0f, 1.6f * k);
-            c.Rect(sx - n * 3, y - t - n * 3, full + n * 6, t * 2 + n * 6, RGB(8, 6, 6));
+            // The game's: a thin ornate bar, a gold star where it stands.
+            const float sx = SliderX(w), full = SliderW(w), x = sx + full * float(d.value - d.lo) / float(std::max(1, d.hi - d.lo)), n = std::max(1.0f, 1.6f * k);
+            if (gameart::Get().menu.w)
             {
-                Gdiplus::Pen pen(C(lit ? kIce : RGB(140, 110, 70)), n);
-                c.g->DrawRectangle(&pen, sx - n * 1.5f, y - t - n * 1.5f, full + n * 3, t * 2 + n * 3);
+                // The bar's own ends, at 24 and 230 of its 254, stand at 0 and 100%.
+                const float z = full / 206, tall = std::min(26 * z, h * 0.95f) / 2, star = tall * 50 / 26;
+                c.Picture(gameart::kSlider, sx - 24 * z, y - tall, sx + full + 24 * z, y + tall, lit ? kWhite : RGB(214, 196, 170));
+                c.Picture(gameart::kStar, x - star, y - tall, x + star, y + tall);
             }
-            c.Shade(sx, y - t, full, t * 2, RGB(22, 16, 14), 1, RGB(44, 34, 28), 1);
-            if (x > sx + 1)
-                c.Shade(sx, y - t, x - sx, t * 2, RGB(246, 216, 152), 1, RGB(176, 122, 58), 1);
-            for (int side : { -1, 1 })
-                c.Knot((side < 0 ? sx : sx + full) + side * 12 * k, y, 11 * k, lit ? kWhite : kGold);
+            else
+            {
+                c.Rect(sx, y - n, full, n * 2, lit ? kIce : RGB(140, 110, 70));
+                for (int side : { -1, 1 })
+                    c.Knot(side < 0 ? sx : sx + full, y, 9 * k, lit ? kWhite : kGold);
+                c.Knot(x, y, 16 * k, lit ? kWhite : kOption);
+            }
             Text(c, plain, vx + vw - 14 * k, y, 0, ink, std::to_wstring(d.value) + d.suffix, TA_RIGHT);
             return;
         }
         if (d.kind == Kind::Button)
         {
-            const float bw = std::max(150.0f * k, Width(d.button, plain) + 60 * k), bh = 42 * k;
-            c.Plate(vx + 40 * k, y - bh / 2, bw, bh, lit, enabled);
+            const float bw = std::max(230.0f * k, Width(d.button, plain) + 130 * k), bh = std::min(34 * k, h * 0.72f);
+            c.Plate(vx + 10 * k, y - bh / 2, bw, bh, lit, enabled);
             if (d.swatch >= 0)
             {
-                c.Rect(vx + 46 * k, y - bh / 2 + 6 * k, bw - 12 * k, bh - 12 * k, COLORREF(d.swatch));
+                c.Rect(vx + 40 * k, y - bh / 2 + 6 * k, bw - 60 * k, bh - 12 * k, COLORREF(d.swatch));
                 Gdiplus::Pen pen(C(kBlack, 0.8f), std::max(1.0f, k));
-                c.g->DrawRectangle(&pen, vx + 46 * k, y - bh / 2 + 6 * k, bw - 12 * k, bh - 12 * k);
+                c.g->DrawRectangle(&pen, vx + 40 * k, y - bh / 2 + 6 * k, bw - 60 * k, bh - 12 * k);
             }
             else
-                Text(c, { 28 }, vx + 40 * k + bw / 2, y, 0, !enabled ? kOff : lit ? kWhite : kBone, d.button, TA_CENTER);
+                Text(c, { 28 }, vx + 10 * k + bw / 2, y, 0, ink, d.button, TA_CENTER);
             return;
         }
         const bool check = d.kind == Kind::Check;
@@ -568,9 +667,9 @@ namespace blades::ui
         if (lit)   // the arrows; On and Off have one, on the side the value can move to
         {
             if (!check || d.value)
-                c.Chevron(vx + 16 * k, y, 12 * k, -1, kIce);
+                c.Arrow(vx + 14 * k, y, 14 * k, -1);
             if (!check || !d.value)
-                c.Chevron(check ? vt + wide + 24 * k : vx + vw - 34 * k, y, 12 * k, 1, kIce);
+                c.Arrow(check ? vt + wide + 28 * k : vx + vw - 30 * k, y, 14 * k, 1);
         }
     }
 
@@ -595,7 +694,7 @@ namespace blades::ui
     {
         RECT r;
         GetWindowRect(row, &r);
-        return { r.left + K(kValueX + 40), r.bottom - K(4) };
+        return { r.left + int(ValueX(float(r.right - r.left))) + K(40), r.bottom - K(4) };
     }
     // For the window's WM_MEASUREITEM / WM_DRAWITEM.
     inline bool MenuMessage(UINT msg, LPARAM lp)
@@ -626,9 +725,9 @@ namespace blades::ui
             {
                 if (hot)
                 {
-                    c.Lit(0, 0, float(w), float(h));
+                    c.Strip(0, float(w), h * 0.5f, h * 0.8f, -1, true);
                 }
-                Text(c, { 29 }, float(K(22)), h * 0.5f, float(w - K(30)), hot ? kWhite : item.current ? kIce : kBone, item.text);
+                Text(c, { 29 }, float(K(22)), h * 0.5f, float(w - K(30)), hot ? kWhite : item.current ? kOptionLit : kOption, item.text);
             }
             c.Finish();
             BitBlt(d.hDC, d.rcItem.left, d.rcItem.top, w, h, c.dc, 0, 0, SRCCOPY);
@@ -704,7 +803,9 @@ namespace blades::ui
             return DefWindowProcW(h, msg, wp, lp);
         const bool still = d->kind == Kind::Help || d->kind == Kind::Note;
         auto drag = [&](int x) {
-            const float w = float(K(kSliderW)), t = std::clamp((x - K(kSliderX)) / w, 0.0f, 1.0f);
+            RECT r;
+            GetClientRect(h, &r);
+            const float t = std::clamp((float(x) - SliderX(float(r.right))) / std::max(1.0f, SliderW(float(r.right))), 0.0f, 1.0f);
             d->value = d->lo + int(std::lround(t * float(d->hi - d->lo)));
             InvalidateRect(h, nullptr, FALSE);
             if (d->changed)
@@ -764,10 +865,13 @@ namespace blades::ui
         case WM_LBUTTONDOWN:
         {
             SetFocus(h);
-            const int x = GET_X_LPARAM(lp), left = K(kValueX), w = K(kValueW);
+            RECT r;
+            GetClientRect(h, &r);
+            const float wide = float(r.right);
+            const int x = GET_X_LPARAM(lp), left = int(ValueX(wide)), w = int(ValueW(wide));
             if (d->kind == Kind::Slider)
             {
-                if (x >= K(kSliderX - 16) && x <= K(kSliderX + kSliderW + 16))
+                if (x >= int(SliderX(wide)) - K(36) && x <= int(SliderX(wide) + SliderW(wide)) + K(36))
                 {
                     d->dragging = true;
                     SetCapture(h);
@@ -796,8 +900,7 @@ namespace blades::ui
             case VK_RIGHT:
                 if (d->kind == Kind::Tab)
                 {
-                    if (wp == VK_RIGHT)
-                        FocusOptions(h);
+                    FocusOptions(h);
                 }
                 else if (d->kind == Kind::Foot || d->kind == Kind::Play)
                     SetFocus(GetNextDlgTabItem(GetParent(h), h, wp == VK_LEFT));
