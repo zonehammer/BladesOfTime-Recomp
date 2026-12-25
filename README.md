@@ -49,6 +49,7 @@ The F1 menu over the running game, and the first fight:
 | **Handheld preset** | One button: 720p with upscaling at an even 40 FPS |
 | **Mouse aim** | The mouse turns the camera directly, not through a pretend stick; play with WASD or your own key bindings |
 | **Button prompts** | A B X Y, PlayStation or keyboard / mouse in the game's own menus, tips and HUD; they follow what you are using, or you pick |
+| **Game effects** | Strength of the game's motion blur, bloom and colour filter, from none to as designed |
 | **Picture** | FXAA and SMAA, AMD FSR and CAS, NVIDIA NIS, 16x texture filtering, brightness, contrast, gamma, colour and screen filters |
 | **Controls** | Controllers with adjustable stick dead zones, vibration, and a controller test |
 | **Character and weapon editor** | Colour Ayumi's hair, skin, eyes and outfits, Zero, Michelle, every sword and every rifle; paint on them or put your own pictures on, in 3D, in the launcher |

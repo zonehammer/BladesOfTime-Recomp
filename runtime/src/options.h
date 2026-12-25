@@ -71,6 +71,11 @@ namespace blades::options
     void SetInfiniteHeals(bool v);
     bool InstantRewind();      // Blades of Time: no wait between time rewinds
     void SetInstantRewind(bool v);
+    // Blades of Time's own effects, 0 to 100 (as designed); the scripts ask for them (prompts.cpp).
+    int BlurStrength();
+    int Bloom();
+    int ColourEffects();
+    void SetGameEffects(int blur, int bloom, int colours);
     // Blades of Time's Customise page (blades_custom.cpp, blades_data.cpp).
     bool OwnColours();         // next start
     void SetOwnColours(bool v);

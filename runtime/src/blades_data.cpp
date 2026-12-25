@@ -168,6 +168,7 @@ namespace blades::data
         // the game's own choice beside it, for when ours is turned off. In the story's dragon
         // part (m_5), behind the main menu and in Outbreak the game decides.
         const char* const kOutfit =
+            "function recomp_share(n) { return (::get_utf8_char(0xE7FA + n)[0] - 48) / 20.0 }\r\n"
             "function recomp_pick(n) { return ::get_utf8_char(0xE7F8 + n)[0] - 48 }\r\n"
             "function recomp_wear(game)\r\n"
             "{\r\n"
@@ -286,6 +287,56 @@ namespace blades::data
             return 1;
         }
 
+        // ---- The picture: how strong the game's motion blur, bloom and colour effects are ----
+        // 0 = none, 20 = as designed (codes E7FA to E7FC).
+        // The colours of a level are a table each (postfxlut_...) the picture goes through; up to
+        // three are mixed: the level's, a zone's and an effect's. "postfxlut" changes nothing.
+        const char* const kPicture =
+            "recomp_blur <- -1;\r\n"
+            "function recomp_set_fx(s)\r\n"
+            "{\r\n"
+            "  local blur = ::recomp_share(0), bloom = ::recomp_share(1), tint = ::recomp_share(2);\r\n"
+            "  if (blur != ::recomp_blur)\r\n"
+            "  {\r\n"
+            "    if (::recomp_blur >= 0)\r\n"
+            "      ::set_default_motion_blur();\r\n"
+            "    ::recomp_blur = blur;\r\n"
+            "  }\r\n"
+            "  if (bloom < 1 || tint < 1)\r\n"
+            "  {\r\n"
+            "    s = DemonPostFxSettings(s);\r\n"
+            "    s.hdrGlowPower = s.hdrGlowPower * bloom;\r\n"
+            "    s.hdrStarPowerMul = s.hdrStarPowerMul * bloom;\r\n"
+            "    local w = s.lutWeights;\r\n"
+            "    local free = w.g <= 0 ? 1 : w.b <= 0 ? 2 : 0;\r\n"
+            "    if (tint < 1 && free)\r\n"
+            "    {\r\n"
+            "      setLutTex(free, \"postfxlut\");\r\n"
+            "      s.lutWeights = free == 1 ? ::Color3(w.r * tint, 1 - tint, w.b * tint) : ::Color3(w.r * tint, w.g * tint, 1 - tint);\r\n"
+            "    }\r\n"
+            "  }\r\n"
+            "  ::postfx.set_demon_settings(s);\r\n"
+            "}\r\n\r\n";
+        int Picture(std::string& nut)
+        {
+            const size_t at = nut.find("function updateScreenFXZone(dt)");
+            if (at == std::string::npos || !ReplaceAll(nut, "::postfx.set_demon_settings(result);", "::recomp_set_fx(result);"))
+                return 0;
+            nut.insert(at, kPicture);
+            return 1;
+        }
+        // The dash and the flight through a tunnel smear the whole picture outwards.
+        int Blur(std::string& nut)
+        {
+            ReplaceAll(nut, "\r\n::set_default_motion_blur();", "\r\n::set_default_motion_blur();\r\nloadLutTex(\"postfxlut\");");   // for recomp_set_fx
+            int n = 0;
+            for (const char* limit : { "Point3(0.7, 0.7, 0.7)", "Point3(0, 0, 0.5)", "Point3(2, 2, 2)" })
+                n += ReplaceAll(nut, std::string("::postfx.setMotionBlurSpeedLimit(::") + limit + ");",
+                                std::string("::postfx.setMotionBlurSpeedLimit(::") + limit + " * ::recomp_share(0));");
+            n += ReplaceAll(nut, "::Point3(0.001*0.75, 0.001, 0.005), 0.15, 0.15)", "::Point3(0.001*0.75, 0.001, 0.005) * ::recomp_share(0), 0.15 * ::recomp_share(0), 0.15 * ::recomp_share(0))");
+            return n;
+        }
+
         struct Change { const char* file; const char* what; std::function<int(std::string&)> apply; };
         const std::vector<Change>& Changes()
         {
@@ -300,6 +351,8 @@ namespace blades::data
                 { "gamedata\\characters\\hero_clone_schoolgirl.blk", "Michelle's copy", [](std::string& s) { return CopyOf(s, "schoolgirl", "michelle"); } },
                 { "config\\preload_res.blk", "Ayumi for the story's scenes", SceneModels },
                 { "scripts\\levels\\common.nut", "the dragon form stays on", KeepDragon },
+                { "scripts\\levels\\common.nut", "motion blur's strength", Blur },
+                { "scripts\\common\\screen_fx.nut", "bloom and colour effects", Picture },
                 { "scripts\\common\\walker_classes.nut", "cheats for the enemies", OneHitCheat },
                 { "gui\\menu\\controls.blk", "a PlayStation pad's layout", PlayStationPad },
                 { "scripts\\gui\\menu\\mainmenu.nut", "picks the pad", PickPad },

@@ -1,5 +1,5 @@
 // Blades of Time's button icons, redrawn for a PlayStation controller or the keyboard and mouse.
-// Plain functions with no runtime dependencies (prompts.cpp calls them, and they can be tried on
+// Plain functions with no runtime dependencies but the letters' font (prompts.cpp calls them, and they can be tried on
 // the disc's textures without the game).
 //
 // The icons are in two kinds of texture:
@@ -10,6 +10,7 @@
 // as the GPU would show it, then each icon is taken out and the new one drawn there, so everything
 // else stays the game's own. With Xbox prompts nothing is redrawn.
 #pragma once
+#include "blades_letters.h"
 #include "prompt_art.h"
 
 #include <algorithm>
@@ -261,44 +262,102 @@ namespace blades::icons
         return std::sqrt(ox * ox + oy * oy) + std::min(std::max(qx, qy), 0.0f) - r;
     }
 
-    // A shape made of strokes, filled boxes and a ring.
+    // A shape made of strokes, filled boxes and a ring. nib: letters as a broad pen writes them,
+    // upright strokes thick and level ones thin. blade: strokes that end in a point.
     struct Mark
     {
         std::vector<Seg> segs;
         std::vector<prompt_art::Box> fills;
         float width = 6, ring = 0;
+        bool nib = false, blade = false;
+        float grow = 0;             // letters: this much heavier
+        std::vector<float> field;   // letters: their distances, at kField x kField points from -kReach to kReach
+        static constexpr int kField = 192;
+        static constexpr float kReach = 34;
         float Dist(float x, float y) const
         {
+            if (!field.empty())
+            {
+                const float k = (kField - 1) / (2 * kReach), fx = std::clamp((x + kReach) * k, 0.0f, kField - 1.001f), fy = std::clamp((y + kReach) * k, 0.0f, kField - 1.001f);
+                const int i = int(fx), j = int(fy);
+                const float u = fx - i, v = fy - j, *f = &field[size_t(j) * kField + i];
+                return (f[0] * (1 - u) + f[1] * u) * (1 - v) + (f[kField] * (1 - u) + f[kField + 1] * u) * v - grow;
+            }
             float d = 1e9f;
             for (auto& s : segs)
-                d = std::min(d, prompt_art::SegDist(x, y, s) - width / 2);
+            {
+                float half = width / 2;
+                const float dx = s.x1 - s.x0, dy = s.y1 - s.y0, len = std::sqrt(dx * dx + dy * dy);
+                if (nib && len > 0)
+                    half *= 0.52f + 0.68f * std::fabs(dy) / len;
+                if (blade && len > 0)
+                {
+                    const float t = std::clamp(((x - s.x0) * dx + (y - s.y0) * dy) / (len * len), 0.0f, 1.0f), e = std::fabs(2 * t - 1);
+                    half *= 1.22f * (1 - e * e * e);
+                }
+                d = std::min(d, prompt_art::SegDist(x, y, s) - half);
+            }
             for (auto& f : fills)
                 d = std::min(d, BoxDist(x, y, f.x0, f.y0, f.x1, f.y1, 0));
-            if (ring > 0)
-                d = std::min(d, std::fabs(std::sqrt(x * x + y * y) - ring) - width / 2);
+            if (ring > 0)   // thick at the lower left, thin at the upper right
+            {
+                const float r = std::sqrt(x * x + y * y), lean = r > 0 ? (y - x) / r * 0.7071f : 0;
+                d = std::min(d, std::fabs(r - ring) - width / 2 * (blade ? 0.95f + 0.38f * lean : 1.0f));
+            }
             return d;
+        }
+        void Outline(const std::vector<Seg>& lines)
+        {
+            field.resize(size_t(kField) * kField);
+            for (int j = 0; j < kField; j++)
+                for (int i = 0; i < kField; i++)
+                {
+                    const float x = (2.0f * i / (kField - 1) - 1) * kReach, y = (2.0f * j / (kField - 1) - 1) * kReach;
+                    float d = 1e9f;
+                    int turns = 0;
+                    for (auto& s : lines)
+                    {
+                        d = std::min(d, prompt_art::SegDist(x, y, s));
+                        if ((s.y0 <= y) != (s.y1 <= y) && s.x0 + (y - s.y0) / (s.y1 - s.y0) * (s.x1 - s.x0) > x)
+                            turns += s.y1 > s.y0 ? 1 : -1;
+                    }
+                    field[size_t(j) * kField + i] = turns ? -d : d;
+                }
         }
     };
     inline int Face(Sym s) { return s == Sym::A ? 0 : s == Sym::B ? 1 : s == Sym::X ? 2 : 3; }
-    inline Mark Shape(Sym sym, float size)   // cross, circle, square, triangle
-    {
-        Mark m;
-        m.width = size * 0.30f;
-        const float k = size * 0.72f;
-        switch (Face(sym))
-        {
-        case 0: m.segs = { { -k, -k, k, k }, { -k, k, k, -k } }; break;
-        case 1: m.ring = size * 0.84f; break;
-        case 2: m.segs = { { -k, -k, k, -k }, { k, -k, k, k }, { k, k, -k, k }, { -k, k, -k, -k } }; break;
-        default:
-            m.segs = { { 0, -size * 0.92f, size * 0.90f, size * 0.62f }, { size * 0.90f, size * 0.62f, -size * 0.90f, size * 0.62f }, { -size * 0.90f, size * 0.62f, 0, -size * 0.92f } };
-        }
-        return m;
-    }
     inline Mark Words(const Label& label, float w, float h, float cx = 0, float cy = 0)
     {
         Mark m;
         prompt_art::LabelStrokes(label, cx, cy, w, h, m.segs, m.fills, m.width);
+        if (label.kind == Label::Kind::Mouse)
+            return m;
+        if (const auto lines = letters::Word(label.text, cx, cy, w, h * 0.80f); !lines.empty())
+        {
+            m.Outline(lines);
+            m.width = 0;
+            return m;
+        }
+        // The game's lettering has feet: a short level stroke where an upright one ends.
+        m.nib = true;
+        const std::vector<Seg> plain = m.segs;
+        auto free = [&](float x, float y) {
+            int n = 0;
+            for (auto& s : plain)
+                n += std::hypot(s.x0 - x, s.y0 - y) < 0.05f || std::hypot(s.x1 - x, s.y1 - y) < 0.05f;
+            return n < 2;
+        };
+        const float foot = m.width * 0.95f;
+        for (auto& s : plain)
+        {
+            const float dx = std::fabs(s.x1 - s.x0), dy = std::fabs(s.y1 - s.y0);
+            if (dy < dx * 1.2f || dy < m.width)
+                continue;
+            if (free(s.x0, s.y0))
+                m.segs.push_back({ s.x0 - foot, s.y0, s.x0 + foot, s.y0 });
+            if (free(s.x1, s.y1))
+                m.segs.push_back({ s.x1 - foot, s.y1, s.x1 + foot, s.y1 });
+        }
         return m;
     }
     inline Mark Words(const char* text, float w, float h, float cx = 0, float cy = 0)
@@ -308,84 +367,152 @@ namespace blades::icons
         return Words(l, w, h, cx, cy);
     }
 
-    // ---- A PlayStation controller's own buttons: dark, a little domed, with a thin sign in its
-    // colour. A pale rim keeps them visible on the game's dark plates. ----
+    // ---- The buttons, as the game's health gauge is made: a bevelled rim of dark steel, lit
+    // from the upper left, round a face of dark stone, with the sign inlaid in it ----
     inline const float* SignColour(Sym sym)   // cross, circle, square, triangle
     {
-        static const float k[4][3] = { { 124, 178, 240 }, { 246, 92, 98 }, { 236, 142, 200 }, { 64, 218, 164 } };
+        static const float k[4][3] = { { 104, 160, 226 }, { 222, 62, 52 }, { 214, 112, 172 }, { 74, 190, 134 } };
         return k[Face(sym)];
     }
-    inline Mark Sign(Sym sym, float size)
+    inline Mark Sign(Sym sym, float size)   // forged, their points crossing at the corners
     {
-        Mark m = Shape(sym, size);
-        m.width = size * 0.235f;
+        Mark m;
+        m.width = size * 0.34f;
+        m.blade = true;
+        const float k = size * 0.86f, o = size * 0.66f, far = size * 0.98f;
+        switch (Face(sym))
+        {
+        case 0: m.segs = { { -k, -k, k, k }, { -k, k, k, -k } }; break;
+        case 1: m.ring = size * 0.80f; break;
+        case 2: m.segs = { { -far, -o, far, -o }, { o, -far, o, far }, { far, o, -far, o }, { -o, far, -o, -far } }; break;
+        default:
+        {
+            const float px[3] = { 0, size * 0.86f, -size * 0.86f }, py[3] = { -size * 0.86f, size * 0.62f, size * 0.62f };
+            for (int i = 0; i < 3; i++)
+            {
+                const int j = (i + 1) % 3;
+                const float ex = (px[j] - px[i]) * 0.14f, ey = (py[j] - py[i]) * 0.14f;
+                m.segs.push_back({ px[i] - ex, py[i] - ey, px[j] + ex, py[j] + ey });
+            }
+        }
+        }
         return m;
     }
-    // d: the distance to the button's edge (negative inside). flat: no dome (the wide ones).
-    inline Ink DarkButton(float x, float y, float d, float size, const Mark& mark, const float* colour, float rim)
+    inline float Grain(float x, float y)   // smooth noise, 0 to 1
+    {
+        auto at = [](int i, int j) {
+            uint32_t n = uint32_t(i) * 374761393u + uint32_t(j) * 668265263u;
+            n = (n ^ (n >> 13)) * 1274126177u;
+            return float((n ^ (n >> 16)) & 1023) / 1023;
+        };
+        const int i = int(std::floor(x)), j = int(std::floor(y));
+        float u = x - i, v = y - j;
+        u = u * u * (3 - 2 * u), v = v * v * (3 - 2 * v);
+        return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+    }
+    // dist(x, y): the distance to the button's edge (negative inside). notches: cuts in a round rim.
+    template <typename D>
+    Ink Forged(float x, float y, D&& dist, float size, const Mark& mark, const float* colour, float rim, bool notches)
     {
         Ink p;
+        const float d = dist(x, y);
         if (d > 0)
             return p;
-        p.Over(8, 9, 11, 1);
-        if (d > -1.0f)
+        p.Over(5, 6, 8, 1);
+        if (d > -1.3f)
             return p;
-        p.Over(176, 181, 190, 1);
-        if (d > -1.0f - rim)
+        const float in = -1.3f - rim, grain = Grain(x * 0.42f + 40, y * 0.42f + 40) * 0.6f + Grain(x * 1.1f + 90, y * 1.1f + 90) * 0.4f;
+        if (d > in)
+        {
+            const float nx = dist(x + 0.4f, y) - dist(x - 0.4f, y), ny = dist(x, y + 0.4f) - dist(x, y - 0.4f), n = std::max(std::hypot(nx, ny), 0.001f);
+            const float lit = (-nx * 0.6f - ny * 0.8f) / n * (d > in * 0.55f ? 1.0f : -0.85f);   // the outer slope, then the inner
+            float v = std::clamp(0.62f + 0.55f * lit, 0.12f, 1.2f) * (0.78f + 0.4f * grain);
+            if (notches)
+            {
+                const float a = std::atan2(y, x) * 4 / 3.14159265f, off = std::fabs(a - std::round(a)) * 3.14159265f / 4 * size;
+                if (off < 1.5f)
+                    v *= 0.3f;
+            }
+            p.Over(136 * v, 146 * v, 162 * v, 1);
             return p;
-        const float up = std::clamp(0.5f - y / size * 0.5f, 0.0f, 1.0f), v = 26 + 40 * up * up;
-        p.Over(v, v + 1, v + 5, 1);
-        if (mark.Dist(x, y - 1.6f) < 0.4f)
-            p.Over(0, 0, 0, 0.55f);
-        if (mark.Dist(x, y) < 0)
-            p.Over(colour[0], colour[1], colour[2], 1);
+        }
+        if (d > in - 1.1f)
+            return p;
+        const float up = std::clamp(0.5f - y / size * 0.5f, 0.0f, 1.0f), edge = std::clamp((in - d) / 6, 0.35f, 1.0f);
+        const float v = (20 + 24 * up) * edge * (0.62f + 0.76f * grain);
+        p.Over(v, v * 1.05f, v * 1.18f, 1);
+        const float m = mark.Dist(x, y);
+        if (m < 1.5f)
+            p.Over(0, 0, 0, 0.8f);
+        if (m < 0)
+        {
+            const float slope = std::clamp((mark.Dist(x + 0.7f, y + 0.9f) - m) * 0.9f, -1.0f, 1.0f);   // lit along its upper left edges
+            const float k = (0.92f - 0.20f * slope) * (0.90f + 0.18f * up) * (0.90f + 0.18f * grain), white = std::max(0.0f, -slope) * 34;
+            p.Over(std::min(255.0f, colour[0] * k + white), std::min(255.0f, colour[1] * k + white), std::min(255.0f, colour[2] * k + white), 1);
+        }
         return p;
     }
-    inline Ink FaceButton(float x, float y, const Mark& mark, Sym sym, float rim = 1.8f)
+    inline Ink FaceButton(float x, float y, const Mark& mark, Sym sym, float rim)
     {
-        return DarkButton(x, y, std::sqrt(x * x + y * y) - 31.4f, 31.4f, mark, SignColour(sym), rim);
+        return Forged(x, y, [](float a, float b) { return std::sqrt(a * a + b * b) - 31.6f; }, 31.6f, mark, SignColour(sym), rim, true);
+    }
+    // A symbol inside text: one colour, so only its outline and its sign.
+    template <typename D>
+    Ink Drawn(float x, float y, D&& dist, const Mark& mark, float line)
+    {
+        Ink p;
+        const float d = dist(x, y);
+        if (d < 0 && (d > -line || mark.Dist(x, y) < 0))
+            p.Over(255, 255, 255, 1);
+        return p;
     }
 
-    // A white key (or mouse) with its name cut out of it, as the game's LB and RT. dark: the
-    // name in black and an edge round it all, for the ones out in the world.
-    inline Ink Cap(float x, float y, const Label& label, const Mark& mark, bool dark)
+    // A box with its corners cut off.
+    inline float PlateDist(float x, float y, float hx, float hy, float cut)
+    {
+        const float ax = std::fabs(x), ay = std::fabs(y);
+        return std::max(std::max(ax - hx, ay - hy), (ax + ay - hx - hy + cut) * 0.7071f);
+    }
+    inline constexpr float kLetters[3] = { 226, 212, 178 };   // the colour of old ivory, as the game's text
+
+    // A key (or the mouse): a steel plate with its name. text: its outline and its name only.
+    inline Ink Cap(float x, float y, const Label& label, const Mark& mark, bool text)
     {
         Ink p;
         if (label.kind == Label::Kind::Mouse)
         {
-            const float body = BoxDist(x, y, -19, -29, 19, 29, 18), lines = std::min(BoxDist(x, y, -19, -4.0f, 19, -1.0f, 0), y < -4 ? std::fabs(x) - 1.5f : 1e9f);
-            if (dark && body < 2.6f)
-                p.Over(0, 0, 0, 1);
-            if (body > 0)
-                return p;
+            auto body = [](float a, float b) { return BoxDist(a, b, -20, -30, 20, 30, 18); };
+            const float d = body(x, y), lines = std::min(BoxDist(x, y, -20, -4.2f, 20, -1.6f, 0), y < -3 ? std::fabs(x) - 1.3f : 1e9f);
             const bool button = y < -4 && ((label.mouseButton == 0 && x < 0) || (label.mouseButton == 1 && x > 0));
-            const bool wheel = BoxDist(x, y, -4, -22, 4, -9, 4) < 0;
-            if (button || (wheel && label.mouseButton == 2))
-                p.Over(40, 150, 214, 1);
-            else
-                p.Over(255, 255, 255, 1);
-            if (lines < 0 && !(wheel && label.mouseButton == 2))
-                dark ? p.Over(0, 0, 0, 1) : p.Cut();
+            const bool wheel = BoxDist(x, y, -4.5f, -22, 4.5f, -9, 4) < 0, lit = button || (wheel && label.mouseButton == 2);
+            if (text)
+            {
+                if (d < 0 && (d > -3.6f || lines < 0.4f || lit))
+                    p.Over(255, 255, 255, 1);
+                return p;
+            }
+            p = Forged(x, y, body, 30, Mark{ {}, {}, 0, 0 }, nullptr, 4.4f, false);
+            if (d < -5.0f && lines < 0)
+                p.Over(0, 0, 0, 0.9f);
+            else if (d < -6.8f && lit)   // the button meant glows as the game's embers do
+            {
+                const float k = 0.75f + 0.3f * std::clamp(-y / 30, 0.0f, 1.0f);
+                p.Over(236 * k, 138 * k, 44 * k, 1);
+            }
             return p;
         }
-        const float half = label.text.size() > 1 ? 30.5f : 26.0f, tall = label.text.size() > 2 ? 21.0f : 26.0f;
-        const float body = BoxDist(x, y, -half, -tall, half, tall, 8);
-        if (dark && body < 1.4f)
-            p.Over(0, 0, 0, 1);
-        if (body > 0)
-            return p;
-        const float v = dark ? 255 - 34 * std::clamp((y + tall) / (2 * tall), 0.0f, 1.0f) : 255.0f;
-        p.Over(v, v, v, 1);
-        if (mark.Dist(x, y) < 0)
-            dark ? p.Over(0, 0, 0, 1) : p.Cut();
-        return p;
+        const float hx = label.text.size() > 1 ? 31.0f : 27.0f, hy = label.text.size() > 2 ? 22.0f : 27.0f;
+        auto plate = [&](float a, float b) { return PlateDist(a, b, hx, hy, 8); };
+        return text ? Drawn(x, y, plate, mark, 3.4f) : Forged(x, y, plate, 27, mark, kLetters, 4.4f, false);
     }
     inline Mark CapWords(const Label& label)
     {
         if (label.kind == Label::Kind::Mouse)
             return {};
-        Mark m = Words(label, label.text.size() > 1 ? 58.0f : 50.0f, label.text.size() > 1 ? 46.0f : 50.0f);
-        m.width *= label.text.size() > 2 ? 1.12f : 0.95f;
+        const size_t n = label.text.size();
+        Mark m = Words(label, n > 1 ? 50.0f : 44.0f, n > 1 ? 42.0f : 46.0f);
+        m.width *= n > 2 ? 1.25f : 1.1f;
+        m.grow = n > 2 ? 0.5f : 0.0f;
         return m;
     }
 
@@ -409,9 +536,8 @@ namespace blades::icons
     // One icon in the wanted style. Left as it is when the style has nothing else for it.
     inline void Draw(Canvas& c, const Icon& icon, Style style, const Keys& keys, bool text)
     {
-        const float rim = text ? 4.2f : 1.8f, bold = text ? 1.35f : 1.0f;
+        const float line = 3.6f, bold = text ? 1.25f : 1.12f;   // line: the outline, in text
         const Sym sym = icon.sym;
-        static const float kInk[3] = { 238, 240, 244 };
         if (style == Style::Keyboard)
         {
             Label label;
@@ -427,11 +553,15 @@ namespace blades::icons
                     for (int i = 0; i < 4; i++)
                     {
                         const float dx = x - at[i][0], dy = y - at[i][1];
-                        if (BoxDist(dx, dy, -9.5f, -9.5f, 9.5f, 9.5f, 3) > 0)
+                        const float d = PlateDist(dx, dy, 10, 10, 3);
+                        if (d > 0)
                             continue;
                         const float along = dx * to[i][0] + dy * to[i][1], side = std::fabs(dx * to[i][1] - dy * to[i][0]);
                         const bool arrow = along > -3.5f && along < 4.5f && side < (4.5f - along) * 0.75f;
-                        arrow ? p.Over(0, 0, 0, 1) : p.Over(255, 255, 255, 1);
+                        if (text ? arrow || d > -1.6f : arrow)
+                            p.Over(kLetters[0], kLetters[1], kLetters[2], 1);
+                        else if (!text)
+                            p = Forged(dx * 2, dy * 2, [](float a, float b) { return PlateDist(a, b, 20, 20, 6); }, 20, Mark{ {}, {}, 0, 0 }, nullptr, 3.4f, false);
                     }
                     return p;
                 });
@@ -442,31 +572,36 @@ namespace blades::icons
             // A key has corners where a stick or the D-pad has none, and the next icon may be there.
             const float k = !text && sym >= Sym::LStick && sym != Sym::Start && sym != Sym::Back ? 1.22f : 1.0f;
             const Icon box = mouse ? Fit(icon, 22, 32) : label.text.size() > 2 ? Fit(icon, 32 * k, 23 * k) : label.text.size() > 1 ? Fit(icon, 32 * k, 28 * k) : Fit(icon, 28 * k, 28 * k);
-            Paint(c, box, 1, [&](float x, float y) { return Cap(x, y, label, m, !text); });
+            Paint(c, box, 1, [&](float x, float y) { return Cap(x, y, label, m, text); });
             return;
         }
         if (sym <= Sym::Y)
         {
-            Mark m = Sign(sym, text ? 17.0f : 18.0f);
-            m.width *= bold;
+            Mark m = Sign(sym, text ? 18.5f : 17.5f);
+            m.width *= text ? 1.15f : 1.0f;
             Clear(c, icon);
-            Paint(c, Fit(icon, 32.5f, 32.5f), 1, [&](float x, float y) { return FaceButton(x, y, m, sym, rim); });
+            Paint(c, Fit(icon, 32.5f, 32.5f), 1, [&](float x, float y) {
+                return text ? Drawn(x, y, [](float a, float b) { return std::sqrt(a * a + b * b) - 31.6f; }, m, line) : FaceButton(x, y, m, sym, 5.2f);
+            });
             return;
         }
         if (sym == Sym::LB || sym == Sym::RB || sym == Sym::LT || sym == Sym::RT)
         {
             const bool left = sym == Sym::LB || sym == Sym::LT, bumper = sym == Sym::LB || sym == Sym::RB;
             const char* name = sym == Sym::LB ? "L1" : sym == Sym::RB ? "R1" : sym == Sym::LT ? "L2" : "R2";
-            Mark m = bumper ? Words(name, text ? 42.0f : 38.0f, 27, 0, 0) : Words(name, 30, 32, 0, 2);
+            Mark m = bumper ? Words(name, text ? 40.0f : 36.0f, 27, 0, 0) : Words(name, 28, 32, 0, 2);
             m.width *= bold;
             Clear(c, icon);
             const float wide = text ? 30.0f : 43.0f;   // the sheet's shoulder buttons are long ones
             const float tall = text ? 28.0f : 44.0f;   // and its triggers tall
             const Icon box = bumper ? Fit(icon, wide + 1, 20) : Fit(icon, 24, tall + 1);
+            // A plate with one long cut corner, as the end of the gauge has.
+            auto plate = [&](float x, float y) {
+                const float out = left ? -x : x, hx = bumper ? wide : 23.0f, hy = bumper ? 19.0f : tall, big = bumper ? 17.0f : 15.0f;
+                return std::max(PlateDist(x, y, hx, hy, 5), (out - y - hx - hy + big) * 0.7071f);
+            };
             Paint(c, box, 1, [&](float x, float y) {
-                const float d = bumper ? BoxDist(x, y, -wide, -19, wide, 19, 5, left ? 20.0f : 7.0f, left ? 7.0f : 20.0f)
-                                       : BoxDist(x, y, -23, -tall, 23, tall, 5, left ? 22.0f : 14.0f, left ? 14.0f : 22.0f);
-                return DarkButton(x, y, d, 26, m, kInk, rim);
+                return text ? Drawn(x, y, plate, m, line) : Forged(x, y, plate, bumper ? 19 : tall, m, kLetters, 4.2f, false);
             });
             return;
         }
@@ -479,7 +614,10 @@ namespace blades::icons
             else
                 m.segs = { { -12, -3, -7, 8 }, { 0, -8, 0, 8 }, { 12, -3, 7, 8 } };
             Clear(c, icon);
-            Paint(c, Fit(icon, 28, 18), 1, [&](float x, float y) { return DarkButton(x, y, BoxDist(x, y, -27, -17, 27, 17, 17), 20, m, kInk, rim); });
+            Paint(c, Fit(icon, 28, 18), 1, [&](float x, float y) { 
+                auto plate = [](float a, float b) { return PlateDist(a, b, 27, 17, 14); };
+                return text ? Drawn(x, y, plate, m, line) : Forged(x, y, plate, 17, m, kLetters, 3.6f, false);
+            });
             return;
         }
         if (sym == Sym::LStick || sym == Sym::RStick || sym == Sym::L3 || sym == Sym::R3)
@@ -491,18 +629,13 @@ namespace blades::icons
             Clear(c, icon);
             Paint(c, press ? Fit(icon, 32.5f, 36) : Fit(icon, 32.5f, 32.5f), 1, [&](float x, float y) {
                 const float d = std::sqrt(x * x + y * y);
-                Ink p = DarkButton(x, y, d - 31.4f, 31.4f, Mark{ {}, {}, 0, 0 }, kInk, rim);
-                if (d < 22.5f && !text)
-                    p.Over(112, 116, 126, 1);
-                if (d < 21.0f)
-                {
-                    const float v = 28 + 26 * std::clamp(0.5f + y / 42, 0.0f, 1.0f);
-                    p.Over(v, v + 1, v + 4, 1);
-                }
-                if (press && std::fabs(x) < 8.5f - std::fabs(std::fabs(y) - 31) * 1.3f && std::fabs(y) > 25)
-                    p.Over(kInk[0], kInk[1], kInk[2], 1);
-                if (m.Dist(x, y) < 0)
-                    p.Over(kInk[0], kInk[1], kInk[2], 1);
+                auto disc = [](float a, float b) { return std::sqrt(a * a + b * b) - 31.6f; };
+                const bool arrow = press && std::fabs(x) < 8.5f - std::fabs(std::fabs(y) - 31) * 1.3f && std::fabs(y) > 25;
+                Ink p = text ? Drawn(x, y, disc, m, line) : Forged(x, y, disc, 31.6f, m, kLetters, 5.2f, !press);
+                if (!text && d < 23.6f && d > 22.2f)   // the hollow in its top
+                    p.Over(0, 0, 0, 0.7f);
+                if (arrow)
+                    p.Over(kLetters[0], kLetters[1], kLetters[2], 1);
                 return p;
             });
             return;
@@ -518,15 +651,39 @@ namespace blades::icons
             {
                 // Turned so that this one points up: u across, v outwards from the middle.
                 const float u = i == 0 ? x : i == 1 ? y : i == 2 ? -x : -y, v = i == 0 ? -y : i == 1 ? x : i == 2 ? y : -x;
-                const float d = std::max(BoxDist(u, v, -10.5f, 3, 10.5f, 31, 3.5f), (std::fabs(u) - (v - 3)) * 0.7071f);
-                const Ink one = DarkButton(u, -(v - 17), d, 15, Mark{ {}, {}, 0, 0 }, kInk, rim);
-                if (one.a > 0)
-                    p = one;
-                if (lit == i && d < (text ? 0.0f : -2.8f))
-                    p.Over(kInk[0], kInk[1], kInk[2], 1);
+                auto arm = [](float a, float b) { return std::max(PlateDist(a, b - 17, 10.5f, 14, 4), (std::fabs(a) - (b - 3)) * 0.7071f); };
+                if (arm(u, v) > 0)
+                    continue;
+                // (Lit from above whichever way it points: the shape is turned, not the light.)
+                auto turned = [&](float a, float b) { return arm(i == 0 ? a : i == 1 ? b : i == 2 ? -a : -b, i == 0 ? -b : i == 1 ? a : i == 2 ? b : -a); };
+                p = text ? Drawn(x, y, turned, Mark{ {}, {}, 0, 0 }, 3.0f) : Forged(x, y, turned, 30, Mark{ {}, {}, 0, 0 }, nullptr, 3.0f, false);
+                if (lit == i && arm(u, v) < (text ? 0.0f : -4.4f))
+                    p.Over(kLetters[0], kLetters[1], kLetters[2], 1);
             }
             return p;
         });
+    }
+
+    // A button for the F1 menu, h pixels high: "X" (cross), "O" (circle), "A", "B", or a plate with
+    // its name ("L1", "LB", "F1").
+    inline Canvas ForMenu(const char* name, int h)
+    {
+        const bool round = !name[1];
+        Canvas c{ round ? h : h * 3 / 2, h, 1, {} };
+        c.px.resize(size_t(c.w) * c.h * 4);
+        const Icon icon{ Sym::A, 0, 0, float(c.w), float(c.h) };
+        if (round)
+        {
+            const Sym sym = *name == 'O' || *name == 'B' ? Sym::B : *name == 'A' ? Sym::Y : Sym::A;   // (the sign's colour: A is green)
+            const Mark m = *name == 'X' || *name == 'O' ? Sign(sym, 17.5f) : Words(name, 34, 44);
+            Paint(c, Fit(icon, 32, 32), 1, [&](float x, float y) { return FaceButton(x, y, m, sym, 5.2f); });
+            return c;
+        }
+        const Mark m = Words(name, 36, 29);
+        Paint(c, Fit(icon, 33, 22), 1, [&](float x, float y) {
+            return Forged(x, y, [](float a, float b) { return PlateDist(a, b, 32, 21, 8); }, 21, m, kLetters, 4.4f, false);
+        });
+        return c;
     }
 
     // ---- The controls screen's picture of a pad (controls_screen_360, 2048x1024 DXT1) ----
@@ -553,7 +710,7 @@ namespace blades::icons
         };
         // Where the logo was: a plain dark button.
         Paint(c, box(995, 583, 51.5f), wide, [&](float x, float y) {
-            return DarkButton(x, y, std::sqrt(x * x + y * y) - 31.6f, 31.6f, Mark{ {}, {}, 0, 0 }, nullptr, 1.8f);
+            return Forged(x, y, [](float a, float b) { return std::sqrt(a * a + b * b) - 31.6f; }, 31.6f, Mark{ {}, {}, 0, 0 }, nullptr, 4.5f, true);
         });
         if (style != Style::Keyboard)
             return c;
@@ -568,7 +725,7 @@ namespace blades::icons
             if (!keys(line.id, label))
                 continue;
             const Mark m = CapWords(label);
-            Paint(c, box(line.x, line.y, 29), wide, [&](float x, float y) { return Cap(x, y, label, m, true); });
+            Paint(c, box(line.x, line.y, 29), wide, [&](float x, float y) { return Cap(x, y, label, m, false); });
         }
         return c;
     }
@@ -589,9 +746,8 @@ namespace blades::icons
                     uint8_t* p = &c.px[(size_t(y) * c.w + x) * 4];
                     if (sheet.text)   // how bright it is, as one channel
                     {
-                        // Only the rim and the sign, both bright: the text has the one colour.
                         const int lit = std::max({ p[0], p[1], p[2] }) * p[3] / 255;
-                        const int v = style == Style::Keyboard ? lit : std::clamp((lit - 60) * 2, 0, 255);
+                        const int v = lit;
                         p[0] = p[1] = p[2] = p[3] = uint8_t(v);
                     }
                     else

@@ -1693,6 +1693,16 @@ PPC_FUNC(sub_8214D7E8)
         }
         ctx.r3.u64 = ' ';
     }
+    else if (ctx.r3.u32 >= 0xE7FA && ctx.r3.u32 <= 0xE7FC)   // motion blur, bloom, colour effects: 0 to 20
+    {
+        static int s_was[3] = { -1, -1, -1 };
+        const int which = int(ctx.r3.u32 - 0xE7FA);
+        const int share = which == 0 ? blades::options::BlurStrength() : which == 1 ? blades::options::Bloom() : blades::options::ColourEffects();
+        if (share != s_was[which])
+            blades::Log("Picture: %s %d%%", which == 0 ? "motion blur" : which == 1 ? "bloom" : "colour effects", share);
+        s_was[which] = share;
+        ctx.r3.u64 = uint64_t('0' + (share + 2) / 5);
+    }
     else if (ctx.r3.u32 == 0xE7F8 || ctx.r3.u32 == 0xE7F9)   // Customise: the outfit, the swords' look
     {
         static int s_was[2] = {};

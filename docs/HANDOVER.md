@@ -17,6 +17,7 @@ recomp. Title ID 4B4E0838, Dagor engine, Squirrel scripts. Nothing is pushed unt
 | Text, prompts, scripts | `blades_data.cpp`, `prompts.cpp` | `xb2.vromfs.bin` is changed in a copy made at start. Scripts talk to the runtime through private codes of `get_utf8_char` (sub_8214D7E8) |
 | Cheats | `blades_data.cpp` (HeroCheats, OneHitCheat) | Lines added to `hero.nut` and `walker_classes.nut` |
 | Physics | `blades_fps.cpp`, sub_82514AB0 | Followed fixed steps, so she moved at half the frame rate; now steps with each frame |
+| Motion blur, bloom, colour filter | `blades_data.cpp` (Blur, Picture), codes E7FA to E7FC | The scripts' own strengths, scaled. Each level's tint is a colour table (`postfxlut_...`); `postfxlut` is the plain one, mixed in through a free slot |
 | Outfit, swords' look | `blades_data.cpp` (Outfit, Swords, OthersInStory, Copies, SceneModels), `prompts.cpp` codes E7F8 and E7F9 | The game's own `set_hero_model_number`. A model that is not in `preload_res.blk` for that number stops the game |
 | Own colours | `launcher/customise.h`, `wardrobe.h`, `easel.h`, `gamefile.h`, `deflate.h`; `blades_custom.cpp`, `kernel/fs.cpp` | The launcher writes changed textures to `hdd/customise`; the runtime lays them over the texture pack as it is read |
 

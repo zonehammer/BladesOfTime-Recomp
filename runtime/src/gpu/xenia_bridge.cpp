@@ -11,6 +11,7 @@
 #include "blades_version.h"
 #include "gpu/renderer.h"
 #include "game.h"
+#include "blades_prompt_icons.h"
 #include "options.h"
 #include "os.h"
 #include "input.h"
@@ -492,6 +493,20 @@ namespace
         auto* raw = texture.get();
         s_icons[imageId] = std::move(texture);
         return raw;
+    }
+
+    // A button picture for the menu's bottom line, drawn once for each size (UI thread only).
+    std::map<std::pair<std::string, int>, std::pair<std::unique_ptr<xe::ui::ImmediateTexture>, float>> s_buttons;
+    xe::ui::ImmediateTexture* ButtonPicture(const char* name, int high, float& wide)
+    {
+        auto& made = s_buttons[{ name, high }];
+        if (!made.first && s_immediateDrawer)
+        {
+            const auto c = blades::icons::ForMenu(name, high);
+            made = { s_immediateDrawer->CreateTexture(uint32_t(c.w), uint32_t(c.h), xe::ui::ImmediateTextureFilter::kLinear, false, c.px.data()), float(c.w) / c.h };
+        }
+        wide = made.second;
+        return made.first.get();
     }
 
     bool PopupPending()
@@ -2192,6 +2207,20 @@ namespace
                     blades::options::SetScreenFilter(nsf, nsfs);
                     ApplyPostProcessing();
                 }
+#if GAME_BLADES
+                {
+                    const int blur = blades::options::BlurStrength(), bloom = blades::options::Bloom(), tint = blades::options::ColourEffects();
+                    int nBlur = blur, nBloom = bloom, nTint = tint;
+                    Row("Motion blur", "The smear when you dash and turn. 100% is the game's own.");
+                    Slider("##blurstrength", &nBlur, 0, 100, "%d%%");
+                    Row("Bloom", "The glow round bright things. 100% is the game's own.");
+                    Slider("##bloom", &nBloom, 0, 100, "%d%%");
+                    Row("Colour filter", "The tint each level lays over the picture. 100% is the game's own, 0% is plain colours.");
+                    Slider("##coloureffects", &nTint, 0, 100, "%d%%");
+                    if (nBlur != blur || nBloom != bloom || nTint != tint)
+                        blades::options::SetGameEffects(nBlur, nBloom, nTint);
+                }
+#endif
                 if (nb != 0 || nc != 100 || ng != 100 || ns != 100)
                 {
                     if (RowButton("Picture", "Reset", "Brightness, contrast, gamma and colour back to the game's own."))
@@ -2814,59 +2843,32 @@ namespace
                     dl->AddText(ImGui::GetFont(), ts, ImVec2(x, y - ts * 0.55f), kWhite, text);
                     x -= em * 0.4f;
                 };
-                auto key = [&](const char* text, ImU32 col, bool round) {
-                    ImFont* font = s_fontBold ? s_fontBold : ImGui::GetFont();
-                    float ks = em * 0.78f, w = Measure(font, ks, text).x, hh = em * 0.6f, hw = round ? hh : w * 0.5f + em * 0.4f;
-                    ImVec2 c(x - hw, y);
-                    if (round)
-                        dl->AddCircleFilled(c, hh, col, 32);
-                    else
+                auto key = [&](const char* name) {   // the same buttons as in the game
+                    float wide = 1;
+                    const int high = std::clamp(int(em * 1.5f + 0.5f), 12, 256);
+                    if (auto* picture = ButtonPicture(name, high, wide))
                     {
-                        dl->AddRectFilled(ImVec2(c.x - hw, y - hh), ImVec2(c.x + hw, y + hh), col, em * 0.25f);
-                        if (ps && pad)
-                            dl->AddRect(ImVec2(c.x - hw, y - hh), ImVec2(c.x + hw, y + hh), IM_COL32(176, 181, 190, 255), em * 0.25f);
+                        const float w = high * wide, left = std::floor(x - w), top = std::floor(y - high * 0.5f);
+                        dl->AddImage(reinterpret_cast<ImTextureID>(picture), ImVec2(left, top), ImVec2(left + w, top + high));
+                        x -= w + em * 0.2f;
                     }
-                    dl->AddText(font, ks, ImVec2(c.x - w * 0.5f, y - ks * 0.54f), IM_COL32_WHITE, text);
-                    x -= hw * 2 + em * 0.25f;
                 };
-                // PlayStation's own: a dark button with a pale rim and its sign in colour.
-                auto psButton = [&](bool cross) {
-                    const float hh = em * 0.66f, k = hh * 0.40f, line = std::max(1.2f, hh * 0.15f);
-                    const ImVec2 c(x - hh, y);
-                    dl->AddCircleFilled(c, hh, IM_COL32(176, 181, 190, 255), 48);
-                    dl->AddCircleFilled(c, hh - std::max(1.0f, hh * 0.09f), IM_COL32(36, 37, 42, 255), 48);
-                    if (cross)
-                    {
-                        dl->AddLine(ImVec2(c.x - k, c.y - k), ImVec2(c.x + k, c.y + k), IM_COL32(124, 178, 240, 255), line);
-                        dl->AddLine(ImVec2(c.x - k, c.y + k), ImVec2(c.x + k, c.y - k), IM_COL32(124, 178, 240, 255), line);
-                    }
-                    else
-                        dl->AddCircle(c, hh * 0.48f, IM_COL32(246, 92, 98, 255), 48, line);
-                    x -= hh * 2 + em * 0.25f;
-                };
-                const ImU32 keyGrey = ps ? IM_COL32(36, 37, 42, 255) : IM_COL32(72, 76, 84, 255);
                 if (pad)
                 {
                     words("Back");
-                    if (ps)
-                        psButton(false);
-                    else
-                        key("B", IM_COL32(176, 58, 62, 255), true);
+                    key(ps ? "O" : "B");
                     x -= em * 0.5f;
                     words("Select");
-                    if (ps)
-                        psButton(true);
-                    else
-                        key("A", IM_COL32(66, 150, 72, 255), true);
+                    key(ps ? "X" : "A");
                     x -= em * 0.5f;
                     words("Section");
-                    key(ps ? "R1" : "RB", keyGrey, false);
-                    key(ps ? "L1" : "LB", keyGrey, false);
+                    key(ps ? "R1" : "RB");
+                    key(ps ? "L1" : "LB");
                 }
                 else
                 {
                     words("Close");
-                    key("F1", keyGrey, false);
+                    key("F1");
                 }
             }
 

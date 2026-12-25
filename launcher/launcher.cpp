@@ -119,7 +119,7 @@ namespace
         kFps = 100, kResolution, kFullscreen, kShowFps,
         kFilter, kSharpness, kAntialiasing,
         kMouseAim, kMouseNative, kSensitivity, kInvertY, kVibration,
-        kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kHdMap, kScreenFilter, kFilterStrength, kFov, kAimView, kCrosshair, kAsyncShaders, kShaderPreload, kLanguage, kVoices, kSplitScreen, kDeadLeft, kDeadRight,
+        kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kHdMap, kScreenFilter, kFilterStrength, kBlur, kBloom, kTint, kFov, kAimView, kCrosshair, kAsyncShaders, kShaderPreload, kLanguage, kVoices, kSplitScreen, kDeadLeft, kDeadRight,
         kStatus, kPlay, kSaves, kClearShaders, kKeyboard,
         kVsync, kCheckUpdates, kReportBug, kUpdateText, kPrompts,
         kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kAddDlc, kCheatGod, kCheatGold, kCheatGod2, kCheatGauge2, kCheatBoost, kCheatBoost2, kCheatAmmo, kCheatEnergy, kCheatGauge, kCheatOneHit, kCheatTequila, kCheatBombs, kEditor, kOutfit, kSword, kOwnColours, kHelp, kTabFirst,   // the sections, in order
@@ -353,6 +353,18 @@ namespace
         rows.push_back(h);
         return h;
     }
+    // A section with more rows than the panel holds: they go closer together.
+    void Tighten()
+    {
+        using namespace blades::ui;
+        const auto& rows = s_sections.back().rows;
+        const float pitch = std::min(kRowH, 548.0f / float(rows.size()));
+        for (size_t i = 0; i < rows.size(); i++)
+        {
+            const float y = kPanelY + pitch * float(i);
+            SetWindowPos(rows[i], nullptr, K(kPanelX), K(y), K(kPanelX + kRowW) - K(kPanelX), K(y + pitch) - K(y), SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
     HWND Combo(int id, const wchar_t* label, std::initializer_list<const wchar_t*> items, int selected, const wchar_t* help)
     {
         HWND c = AddRow(blades::ui::Kind::List, id, label, help);
@@ -543,6 +555,9 @@ namespace
 #if !GAME_FR
         s_ini.Set("screen_filter", kFilterIds[std::clamp(Selected(kScreenFilter), 0, int(std::size(kFilterIds)) - 1)]);
         s_ini.Set("screen_filter_strength", Pos(kFilterStrength));
+        s_ini.Set("blur_strength", Pos(kBlur));
+        s_ini.Set("bloom", Pos(kBloom));
+        s_ini.Set("colour_effects", Pos(kTint));
 #endif
         s_ini.Set("field_of_view", Pos(kFov));
 #if GAME_QT
@@ -1610,7 +1625,12 @@ namespace
                                                  L"Vivid (rich colour)" }, FilterIndex(clampIni("screen_filter", 0, 0, 9)),
               L"A look laid over the final picture.");
         Slider(kFilterStrength, L"Filter strength", 0, 100, clampIni("screen_filter_strength", 100, 0, 100), L"%", L"How strong the screen filter is.");
+        Slider(kBlur, L"Motion blur", 0, 100, clampIni("blur_strength", 15, 0, 100), L"%", L"The smear when you dash and turn. 100% is the game's own.");
+        Slider(kBloom, L"Bloom", 0, 100, clampIni("bloom", 50, 0, 100), L"%", L"The glow round bright things. 100% is the game's own.");
+        Slider(kTint, L"Colour filter", 0, 100, clampIni("colour_effects", 50, 0, 100), L"%", L"The tint each level lays over the picture. 100% is the game's own, 0% is plain colours.");
         Check(kAniso, L"16x texture filtering", ini.Get("anisotropic_filtering", 1) != 0, L"Sharper floors and walls seen at an angle; costs very little.");
+
+        Tighten();
 
         AddSection(L"Performance", L"Frame rate and shader loading.");
         int fps = ini.Get("fps", GAME_DWG3 || GAME_BLADES ? 60 : 30), fpsIndex = -1;

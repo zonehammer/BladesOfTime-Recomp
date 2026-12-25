@@ -40,7 +40,7 @@ namespace blades::options
         std::atomic<bool> s_inCutscene{ false };
         std::atomic<int> s_videoMode{ 1 };
         int s_scale = 1, s_scaleRunning = 1;
-        std::atomic<int> s_aa{ 0 }, s_filter{ 0 }, s_fullscreen{ 0 }, s_showFps{ 0 }, s_sharpness{ 50 }, s_filmGrain{ 100 }, s_fov{ 90 }, s_widescreen{ 0 }, s_widescreenHud{ 1 }, s_hideBorders{ 0 }, s_vsync{ 0 }, s_buttonPrompts{ 0 }, s_mouseAim{ 1 }, s_mouseSens{ 50 }, s_mouseInvert{ 0 }, s_mouseDirect{ 1 }, s_mouseNative{ 1 }, s_skipIntro{ 1 }, s_musicMode{ 0 }, s_musicVolume{ 80 }, s_musicShuffle{ 1 }, s_outfit{ 0 }, s_hair{ 0 }, s_skin{ 0 }, s_brightness{ 0 }, s_contrast{ 100 }, s_gamma{ 100 }, s_saturation{ 100 }, s_aniso{ 1 }, s_hdMap{ 1 }, s_voices{ 0 }, s_godMode2{ 0 }, s_infiniteSp2{ 0 }, s_boost{ 0 }, s_boost2{ 0 }, s_splitScreen{ 0 }, s_deadzoneLeft{ 0 }, s_deadzoneRight{ 0 }, s_autoBackup{ 1 }, s_shaderCache{ 1 }, s_asyncShaders{ 1 }, s_shaderPreload{ 0 }, s_adaptiveWatch{ 1 }, s_refreshGpuMemory{ 0 }, s_gpuWait{ 1 }, s_rov{ 0 }, s_vibration{ 1 }, s_achievementPopups{ 1 }, s_godMode{ 0 }, s_infiniteAmmo{ 0 }, s_infiniteEnergy{ 0 }, s_infiniteGauge{ 0 }, s_oneHitKills{ 0 }, s_infiniteGold{ 0 }, s_infiniteTequila{ 0 }, s_fastBombs{ 0 }, s_infiniteHeals{ 0 }, s_instantRewind{ 0 }, s_ownColours{ 1 }, s_costume{ 0 }, s_swordLook{ 0 }, s_cameraFov{ kGameCameraFov }, s_aimView{ 100 }, s_crosshair{ 100 }, s_effects30{ 1 }, s_motionBlur{ 1 }, s_depthOfField{ 1 }, s_cameraShake{ 1 }, s_language{ 0 }, s_screenFilter{ 0 }, s_screenFilterStrength{ 100 };
+        std::atomic<int> s_aa{ 0 }, s_filter{ 0 }, s_fullscreen{ 0 }, s_showFps{ 0 }, s_sharpness{ 50 }, s_filmGrain{ 100 }, s_fov{ 90 }, s_widescreen{ 0 }, s_widescreenHud{ 1 }, s_hideBorders{ 0 }, s_vsync{ 0 }, s_buttonPrompts{ 0 }, s_mouseAim{ 1 }, s_mouseSens{ 50 }, s_mouseInvert{ 0 }, s_mouseDirect{ 1 }, s_mouseNative{ 1 }, s_skipIntro{ 1 }, s_musicMode{ 0 }, s_musicVolume{ 80 }, s_musicShuffle{ 1 }, s_outfit{ 0 }, s_hair{ 0 }, s_skin{ 0 }, s_brightness{ 0 }, s_contrast{ 100 }, s_gamma{ 100 }, s_saturation{ 100 }, s_aniso{ 1 }, s_hdMap{ 1 }, s_voices{ 0 }, s_godMode2{ 0 }, s_infiniteSp2{ 0 }, s_boost{ 0 }, s_boost2{ 0 }, s_splitScreen{ 0 }, s_deadzoneLeft{ 0 }, s_deadzoneRight{ 0 }, s_autoBackup{ 1 }, s_shaderCache{ 1 }, s_asyncShaders{ 1 }, s_shaderPreload{ 0 }, s_adaptiveWatch{ 1 }, s_refreshGpuMemory{ 0 }, s_gpuWait{ 1 }, s_rov{ 0 }, s_vibration{ 1 }, s_achievementPopups{ 1 }, s_godMode{ 0 }, s_infiniteAmmo{ 0 }, s_infiniteEnergy{ 0 }, s_infiniteGauge{ 0 }, s_oneHitKills{ 0 }, s_infiniteGold{ 0 }, s_infiniteTequila{ 0 }, s_fastBombs{ 0 }, s_infiniteHeals{ 0 }, s_instantRewind{ 0 }, s_blurStrength{ 15 }, s_bloom{ 50 }, s_colourEffects{ 50 }, s_ownColours{ 1 }, s_costume{ 0 }, s_swordLook{ 0 }, s_cameraFov{ kGameCameraFov }, s_aimView{ 100 }, s_crosshair{ 100 }, s_effects30{ 1 }, s_motionBlur{ 1 }, s_depthOfField{ 1 }, s_cameraShake{ 1 }, s_language{ 0 }, s_screenFilter{ 0 }, s_screenFilterStrength{ 100 };
         // blades.ini lives next to the exe, where the launcher edits it - not in
         // whatever folder the game was started from (two copies drifted apart:
         // launcher settings "not saving"). An older copy in the current folder
@@ -277,6 +277,8 @@ namespace blades::options
         std::fprintf(f, "one_hit_kills = %d\n", s_oneHitKills.load());
 #endif
 #if GAME_BLADES
+        std::fprintf(f, "# blur_strength, bloom, colour_effects: how strong the game's own motion blur, glow and colour tints are, 0 to 100 (100 = as designed)\n");
+        std::fprintf(f, "blur_strength = %d\nbloom = %d\ncolour_effects = %d\n", s_blurStrength.load(), s_bloom.load(), s_colourEffects.load());
         std::fprintf(f, "# own_colours: 1 = what you made in the launcher's Customise page is worn (next start)\n");
         std::fprintf(f, "own_colours = %d\n", s_ownColours.load());
         std::fprintf(f, "# outfit (next checkpoint): 0 = as chosen in the game, 1 = base, 2 = winter, 3 = Skyguard, 4 = dragon form, 5 = Zero, 6 = Michelle\n");
@@ -661,6 +663,9 @@ namespace blades::options
                 else if (!std::strcmp(key, "infinite_rage")) s_infiniteGauge = value != 0;
                 else if (!std::strcmp(key, "infinite_heals")) s_infiniteHeals = value != 0;
                 else if (!std::strcmp(key, "instant_rewind")) s_instantRewind = value != 0;
+                else if (!std::strcmp(key, "blur_strength")) s_blurStrength = Clamp(value, 0, 100);
+                else if (!std::strcmp(key, "bloom")) s_bloom = Clamp(value, 0, 100);
+                else if (!std::strcmp(key, "colour_effects")) s_colourEffects = Clamp(value, 0, 100);
                 else if (!std::strcmp(key, "own_colours")) s_ownColours = value != 0;
                 else if (!std::strcmp(key, "outfit")) s_costume = Clamp(value, 0, 6);
                 else if (!std::strcmp(key, "sword_look")) s_swordLook = Clamp(value, 0, 9);
@@ -1005,6 +1010,14 @@ namespace blades::options
     void SetInfiniteHeals(bool v) { s_infiniteHeals = v; Save(); }
     bool InstantRewind() { return s_instantRewind.load(std::memory_order_relaxed) != 0; }
     void SetInstantRewind(bool v) { s_instantRewind = v; Save(); }
+    int BlurStrength() { return s_blurStrength.load(std::memory_order_relaxed); }
+    int Bloom() { return s_bloom.load(std::memory_order_relaxed); }
+    int ColourEffects() { return s_colourEffects.load(std::memory_order_relaxed); }
+    void SetGameEffects(int blur, int bloom, int colours)
+    {
+        s_blurStrength = Clamp(blur, 0, 100), s_bloom = Clamp(bloom, 0, 100), s_colourEffects = Clamp(colours, 0, 100);
+        Save();
+    }
     bool OwnColours() { return s_ownColours.load(std::memory_order_relaxed) != 0; }
     void SetOwnColours(bool v) { s_ownColours = v; Save(); }
     int Costume() { return s_costume.load(std::memory_order_relaxed); }
