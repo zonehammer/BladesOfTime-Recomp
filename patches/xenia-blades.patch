@@ -23219,7 +23219,7 @@ index 901d45925..6f13cbf9e 100644
      return true;
    }
 diff --git a/src/xenia/gpu/d3d12/d3d12_texture_cache.cc b/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
-index b96c200b9..306a7c6b7 100644
+index b96c200b9..c35faf34a 100644
 --- a/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
 +++ b/src/xenia/gpu/d3d12/d3d12_texture_cache.cc
 @@ -10,6 +10,7 @@
@@ -23384,7 +23384,7 @@ index b96c200b9..306a7c6b7 100644
  std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
      TextureKey key) {
    D3D12_RESOURCE_DESC desc;
-@@ -1570,6 +1687,37 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
+@@ -1570,6 +1687,42 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
      desc.Width *= draw_resolution_scale_x();
      desc.Height *= draw_resolution_scale_y();
    }
@@ -23402,7 +23402,12 @@ index b96c200b9..306a7c6b7 100644
 +       // Uncompressed icons: small ones only, not render targets (which are
 +       // tiled: an untiled one is a picture from the disc).
 +       (key.format == xenos::TextureFormat::k_8_8_8_8 &&
-+        (!key.tiled || (key.GetWidth() <= 128 && key.GetHeight() <= 64))))) {
++        (!key.tiled || (key.GetWidth() <= 128 && key.GetHeight() <= 64) ||
++         // Blades of Time's button sheet.
++         (key.GetWidth() == 1024 && key.GetHeight() == 1024))) ||
++       // Its font pages.
++       (key.format == xenos::TextureFormat::k_8 && key.tiled &&
++        key.GetWidth() == 1024 && key.GetHeight() > 1024))) {
 +    const uint8_t* data =
 +        shared_memory().blades_memory().TranslatePhysical<const uint8_t*>(
 +            key.base_page << 12);
@@ -23422,7 +23427,7 @@ index b96c200b9..306a7c6b7 100644
    desc.DepthOrArraySize = key.GetDepthOrArraySize();
    desc.MipLevels = key.mip_max_level + 1;
    desc.SampleDesc.Count = 1;
-@@ -1590,14 +1738,122 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
+@@ -1590,14 +1743,122 @@ std::unique_ptr<TextureCache::Texture> D3D12TextureCache::CreateTexture(
            IID_PPV_ARGS(&resource)))) {
      return nullptr;
    }
@@ -23547,7 +23552,7 @@ index b96c200b9..306a7c6b7 100644
    TextureKey texture_key = d3d12_texture.key();
  
    DeferredCommandList& command_list =
-@@ -1644,6 +1900,59 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1644,6 +1905,59 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
    uint32_t texture_resolution_scale_y =
        texture_resolution_scaled ? draw_resolution_scale_y() : 1;
  
@@ -23607,7 +23612,7 @@ index b96c200b9..306a7c6b7 100644
    // The loop counter can mean two things depending on whether the packed mip
    // tail is stored as mip 0, because in this case, it would be ambiguous since
    // both the base and the mips would be on "level 0", but stored in separate
-@@ -1721,6 +2030,11 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1721,6 +2035,11 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
      level_host_slice_layout.Footprint.Width = xe::round_up(
          level_host_slice_layout.Footprint.Width * texture_resolution_scale_x,
          UINT(host_block_width));
@@ -23619,7 +23624,7 @@ index b96c200b9..306a7c6b7 100644
      level_host_slice_layout.Footprint.Height = xe::round_up(
          level_host_slice_layout.Footprint.Height * texture_resolution_scale_y,
          UINT(host_block_height));
-@@ -1849,6 +2163,15 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1849,6 +2168,15 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
                                      block_height * texture_resolution_scale_y;
      load_constants.size_blocks[2] = level_depth;
      load_constants.height_texels = level_height;
@@ -23635,7 +23640,7 @@ index b96c200b9..306a7c6b7 100644
  
      uint32_t group_count_x =
          (load_constants.size_blocks[0] +
-@@ -1946,8 +2269,14 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1946,8 +2274,14 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
      } else {
        source_box_ptr = nullptr;
      }
@@ -23651,7 +23656,7 @@ index b96c200b9..306a7c6b7 100644
                                          &location_source, source_box_ptr);
        location_dest.SubresourceIndex += texture_level_count;
        location_source.PlacedFootprint.Offset += host_slice_size;
-@@ -1956,6 +2285,12 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
+@@ -1956,6 +2290,12 @@ bool D3D12TextureCache::LoadTextureDataFromResidentMemoryImpl(Texture& texture,
  
    command_processor_.ReleaseScratchGPUBuffer(copy_buffer, copy_buffer_state);
  
@@ -23664,7 +23669,7 @@ index b96c200b9..306a7c6b7 100644
    return true;
  }
  
-@@ -2031,6 +2366,10 @@ uint32_t D3D12TextureCache::FindOrCreateTextureDescriptor(
+@@ -2031,6 +2371,10 @@ uint32_t D3D12TextureCache::FindOrCreateTextureDescriptor(
    } else {
      desc.Format = GetDXGIUnormFormat(texture_key);
    }

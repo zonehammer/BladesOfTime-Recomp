@@ -43,23 +43,23 @@ namespace blades::keybinds
         { "dpad_left", "Left: night vision", "LEFT, N" },
         { "dpad_right", "D-pad right", "RIGHT" },
 #else
-        // Plain button names until this game's actions are confirmed in play.
-        { "a", "A", "SPACE" },
-        { "b", "B", "LSHIFT, ESC" },
-        { "x", "X", "F" },
-        { "y", "Y", "E" },
-        { "lb", "LB", "Z" },
-        { "rb", "RB", "C" },
-        { "lt", "LT", "G" },
-        { "rt", "RT", "RCTRL" },
-        { "lthumb", "L3", "LCTRL" },
-        { "rthumb", "R3", "R" },
-        { "start", "Start: pause", "ENTER, H" },
-        { "back", "Back", "TAB, BACKSPACE" },
-        { "dpad_up", "D-pad up", "UP, V" },
-        { "dpad_down", "D-pad down", "DOWN" },
-        { "dpad_left", "D-pad left", "LEFT, N" },
-        { "dpad_right", "D-pad right", "RIGHT" },
+        // What each does is from the game's own Controls screen.
+        { "a", "A: jump", "SPACE" },
+        { "b", "B: magic, go back", "F, ESC" },
+        { "x", "X: sword", "J" },
+        { "y", "Y: kick", "K" },
+        { "lb", "LB: rewind time", "Q" },
+        { "rb", "RB: use, counter", "E" },
+        { "lt", "LT: lock target", "LCTRL" },
+        { "rt", "RT: dash, shoot", "LSHIFT" },
+        { "lthumb", "L3", "C" },
+        { "rthumb", "R3", "V" },
+        { "start", "Start: menu", "ENTER, P" },
+        { "back", "Back: book", "TAB, BACKSPACE" },
+        { "dpad_up", "Up: cast Order", "UP, 1" },
+        { "dpad_down", "Down: compass", "DOWN, 3" },
+        { "dpad_left", "Left: heal", "LEFT, H" },
+        { "dpad_right", "D-pad right", "RIGHT, 4" },
 #endif
     };
     inline constexpr int kActionCount = int(sizeof(kActions) / sizeof(kActions[0]));
@@ -74,9 +74,9 @@ namespace blades::keybinds
     // Mouse buttons (blades.ini mouse_left ... mouse_forward = a controller button).
     struct MouseButton { const char* id; const char* label; const char* fallback; };
     inline constexpr MouseButton kMouseButtons[5] = {
-        { "mouse_left", "Left button", "RT" },       { "mouse_right", "Right button", "LT" },
-        { "mouse_middle", "Middle button", "UP" },     { "mouse_back", "Back side button", "X" },
-        { "mouse_forward", "Forward side button", "Y" },
+        { "mouse_left", "Left button", "X" },        { "mouse_right", "Right button", "Y" },
+        { "mouse_middle", "Middle button", "LT" },     { "mouse_back", "Back side button", "LB" },
+        { "mouse_forward", "Forward side button", "RT" },
     };
     // What a mouse button can press, with how it's shown.
     struct PadChoice { const char* name; const char* label; };

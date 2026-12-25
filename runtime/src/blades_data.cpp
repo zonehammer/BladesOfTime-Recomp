@@ -1,0 +1,284 @@
+// Blades of Time's packed scripts, screens and texts (xb2.vromfs.bin), changed as the game
+// opens it: a changed copy is written to the cache folder and the game reads that one. The
+// disc's file is never touched.
+//
+// The file: "VRFSX360", the size unpacked and packed (big-endian), one zlib stream. Unpacked:
+// the offset and count of the names' table, then of the files' table ({ offset, size } each).
+// A changed file goes at the end, so nothing else moves.
+#include "game.h"
+#if GAME_BLADES
+#include "blades_data.h"
+#include "blades_text.h"
+#include "log.h"
+
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace blades::renderer
+{
+    bool Inflate(const uint8_t* data, size_t size, std::vector<uint8_t>& out, size_t outSize);   // xenia_bridge.cpp
+}
+
+namespace blades::data
+{
+    namespace
+    {
+        uint32_t Get32(const uint8_t* p) { return uint32_t(p[0]) << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
+        void Put32(uint8_t* p, uint32_t v) { p[0] = uint8_t(v >> 24), p[1] = uint8_t(v >> 16), p[2] = uint8_t(v >> 8), p[3] = uint8_t(v); }
+
+        int ReplaceAll(std::string& s, const std::string& from, const std::string& to)
+        {
+            int n = 0;
+            for (size_t i = 0; (i = s.find(from, i)) != std::string::npos; i += to.size(), n++)
+                s.replace(i, from.size(), to);
+            return n;
+        }
+
+        // A line of the table: "id";"English";"Russian";...
+        int NeutralWords(std::string& csv)
+        {
+            int n = 0;
+            for (auto& m : text::kMessages)
+            {
+                const std::string start = std::string("\n\"") + m.id + "\";";
+                const size_t at = csv.find(start);
+                if (at == std::string::npos)
+                {
+                    Log("Text: the game has no \"%s\"", m.id);
+                    continue;
+                }
+                size_t end = csv.find('\n', at + 1);
+                if (end == std::string::npos)
+                    end = csv.size();
+                else if (csv[end - 1] == '\r')
+                    end--;
+                std::string line = start.substr(0, start.size() - 1);
+                for (const char* say : m.say)
+                    line += std::string(";\"") + say + "\"";
+                csv.replace(at, end - at, line);
+                n++;
+            }
+            for (auto& w : text::kWords)
+                n += ReplaceAll(csv, w.from, w.to);
+            return n;
+        }
+
+        // Straight on after START: there is one place for the saves, so nothing to choose.
+        int NoStorageQuestion(std::string& nut)
+        {
+            const size_t in = nut.find("function onSignedIn()");
+            const size_t at = in == std::string::npos ? in : nut.find("askChooseDevice(\"xbox360/questionSelectDevice\",\"Yes\", \"No\")", in);
+            const size_t end = in == std::string::npos ? in : nut.find("function doSignIn()", in);
+            if (at == std::string::npos || at > end)
+                return 0;
+            nut.replace(at, std::strlen("askChooseDevice(\"xbox360/questionSelectDevice\",\"Yes\", \"No\")"), "doSelectDevice()");
+            return 1;
+        }
+
+        // The controls screen: a second layout for the disc's own picture of a PlayStation pad,
+        // shown instead of the first when those buttons are wanted (PickPad). The game loads the
+        // other picture only, by its name; prompts.cpp puts this one in its place.
+        int PlayStationPad(std::string& blk)
+        {
+            const char* const kBegin = "  pic { id:t='bkg';";
+            const size_t begin = blk.find(kBegin), end = blk.find("  navBar {");
+            if (begin == std::string::npos || end == std::string::npos || begin > end)
+                return 0;
+            static const char* kOpen = "tdiv { class:t='controlsHelp'; position:t='absolute'; pos:t='0,0'; size:t='pw,ph'; ";
+            const std::string first = blk.substr(begin, end - begin);
+            std::string second = "  pic { position:t='absolute'; size:t='pw,ph'; background-image:t='controls_screen_360*';}\n";
+            // Where the lines on that picture end, on a 1920x1080 screen.
+            static const struct { const char* id; bool right; int x, y, wide; } kLabels[] = {
+                { "select", true, 930, 239, 0 },   { "l2", true, 564, 305, 0 },        { "l1", true, 564, 421, 558 },
+                { "du", true, 514, 651, 0 },       { "dl", true, 514, 718, 0 },        { "dd", true, 514, 786, 0 },
+                { "dr", true, 514, 852, 0 },       { "ls", true, 890, 856, 0 },        { "start", false, 1055, 239, 0 },
+                { "r2", false, 1441, 305, 480 },   { "r1", false, 1441, 421, 480 },    { "triangle", false, 1487, 537, 430 },
+                { "circle", false, 1487, 605, 430 }, { "cross", false, 1487, 718, 430 }, { "square", false, 1487, 786, 430 },
+                { "rs", false, 1100, 856, 780 },
+            };
+            for (auto& l : kLabels)
+            {
+                second += std::string("  text_area_") + (l.right ? "r" : "l") + "{ pos='" + std::to_string(l.x) + "/1920*pw" + (l.right ? "-w," : ",") +
+                          std::to_string(l.y) + "/1080*ph'; text='#controls_tip/" + l.id + "'";
+                if (l.wide)
+                    second += "; width:t='" + std::to_string(l.wide) + "/1920*pw-1@bw*1@isWide'";
+                second += "}\n";
+            }
+            second += "  Button_dummy { btnName:t='R3'; pos:t='1100/1920*pw-1.1w,856/1080*ph-0.1h'; position:t='absolute'; ButtonImg{}}\n";
+            blk.replace(begin, end - begin, std::string(kOpen) + "id:t='controls_pad_1'\n" + first + "}\n" +
+                                            kOpen + "id:t='controls_pad_2'; display:t='hide'\n" + second + "}\n");
+            return 1;
+        }
+        // Which layout, as the screen opens.
+        const char* const kPickPad = "\r\n    local ps_pad = ::get_utf8_char(0xE7F0) == \"1\"\r\n"
+                                     "    guiScene[\"controls_pad_1\"].show(!ps_pad)\r\n    guiScene[\"controls_pad_2\"].show(ps_pad)";
+        int PickPad(std::string& nut)
+        {
+            const size_t in = nut.find("  function onControls(obj)"), at = in == std::string::npos ? in : nut.find('{', in);
+            if (at == std::string::npos)
+                return 0;
+            nut.insert(at + 1, kPickPad);
+            return 1;
+        }
+
+        struct Change { const char* file; const char* what; std::function<int(std::string&)> apply; };
+        const std::vector<Change>& Changes()
+        {
+            static const std::vector<Change> changes = {
+                { "lang\\xb2_specific_xbox360.csv", "messages in neutral words", NeutralWords },
+                { "gui\\menu\\controls.blk", "a PlayStation pad's layout", PlayStationPad },
+                { "scripts\\gui\\menu\\mainmenu.nut", "picks the pad", PickPad },
+                { "scripts\\gui\\hud\\hud.nut", "picks the pad", PickPad },
+                { "scripts\\gui\\dagui.nut", "storage question answered", NoStorageQuestion },
+            };
+            return changes;
+        }
+
+        bool Patch(std::vector<uint8_t>& raw)
+        {
+            const uint32_t names = Get32(&raw[0]), count = Get32(&raw[4]), files = Get32(&raw[8]);
+            if (uint64_t(names) + uint64_t(count) * 4 > raw.size() || uint64_t(files) + uint64_t(count) * 8 > raw.size())
+                return false;
+            int done = 0;
+            for (auto& change : Changes())
+            {
+                bool found = false;
+                for (uint32_t i = 0; i < count && !found; i++)
+                {
+                    const uint32_t name = Get32(&raw[names + i * 4]);
+                    if (name >= raw.size() || std::strncmp(reinterpret_cast<const char*>(&raw[name]), change.file, raw.size() - name))
+                        continue;
+                    found = true;
+                    uint8_t* entry = &raw[files + i * 8];
+                    const uint32_t at = Get32(entry), size = Get32(entry + 4);
+                    if (uint64_t(at) + size > raw.size())
+                        return false;
+                    std::string body(reinterpret_cast<const char*>(&raw[at]), size);
+                    const int n = change.apply(body);
+                    Log("Data: %s: %s (%d)", change.file, change.what, n);
+                    if (!n)
+                        continue;
+                    Put32(entry, uint32_t((raw.size() + 15) & ~size_t(15)));
+                    Put32(entry + 4, uint32_t(body.size()));
+                    raw.resize((raw.size() + 15) & ~size_t(15));
+                    raw.insert(raw.end(), body.begin(), body.end());
+                    raw.push_back(0);
+                    done++;
+                }
+                if (!found)
+                    Log("Data: %s isn't in the game's data", change.file);
+            }
+            return done > 0;
+        }
+
+        // A zlib stream of the bytes as they are.
+        std::vector<uint8_t> Store(const std::vector<uint8_t>& raw)
+        {
+            std::vector<uint8_t> out = { 0x78, 0x01 };
+            out.reserve(raw.size() + raw.size() / 65535 * 5 + 32);
+            for (size_t i = 0; i < raw.size(); i += 65535)
+            {
+                const uint32_t n = uint32_t(std::min<size_t>(65535, raw.size() - i));
+                const uint8_t head[5] = { uint8_t(i + n == raw.size()), uint8_t(n), uint8_t(n >> 8), uint8_t(~n), uint8_t(~n >> 8) };
+                out.insert(out.end(), head, head + 5);
+                out.insert(out.end(), raw.begin() + i, raw.begin() + i + n);
+            }
+            uint32_t a = 1, b = 0;
+            for (size_t i = 0; i < raw.size();)
+            {
+                for (const size_t end = std::min(raw.size(), i + 5552); i < end; i++)
+                    a += raw[i], b += a;
+                a %= 65521, b %= 65521;
+            }
+            const uint32_t sum = b << 16 | a;
+            for (int k = 24; k >= 0; k -= 8)
+                out.push_back(uint8_t(sum >> k));
+            return out;
+        }
+    }
+
+    // The pack: "DxP2", a version; { offset, count } of the names' table, of the DDSx headers
+    // (32 bytes each) and of the data's records ({ offset, 0, -1, size packed }), the offsets
+    // from byte 16; each texture is a zlib stream.
+    static std::filesystem::path s_gameDir;
+    bool PackedTexture(const char* name, std::vector<uint8_t>& out, size_t size)
+    {
+        std::ifstream in(s_gameDir / "res" / "texpack" / "xb2.tex.dxp.bin", std::ios::binary);
+        std::vector<uint8_t> head(48);
+        if (!in.read(reinterpret_cast<char*>(head.data()), 48) || std::memcmp(head.data(), "DxP2", 4))
+            return false;
+        const uint32_t count = Get32(&head[8]), end = Get32(&head[12]) + 16, names = Get32(&head[16]) + 16, records = Get32(&head[32]) + 16;
+        if (end > (16u << 20) || names + uint64_t(count) * 4 > end || records + uint64_t(count) * 16 > end)
+            return false;
+        head.resize(end);
+        in.seekg(0);
+        if (!in.read(reinterpret_cast<char*>(head.data()), end))
+            return false;
+        head.push_back(0);
+        for (uint32_t i = 0; i < count; i++)
+        {
+            const uint32_t at = Get32(&head[names + i * 4]) + 16;
+            if (at >= end || std::strcmp(reinterpret_cast<const char*>(&head[at]), name))
+                continue;
+            const uint8_t* record = &head[records + i * 16];
+            const uint32_t packed = Get32(record + 12);
+            if (packed > (64u << 20))
+                return false;
+            std::vector<uint8_t> z(packed);
+            in.seekg(Get32(record));
+            in.read(reinterpret_cast<char*>(z.data()), packed);
+            return blades::renderer::Inflate(z.data(), size_t(in.gcount()), out, size);
+        }
+        return false;
+    }
+
+    std::filesystem::path Opened(const std::filesystem::path& host, const std::filesystem::path& cache)
+    {
+        namespace fs = std::filesystem;
+        static const bool s_off = std::getenv("BLADES_NO_DATA_PATCH") != nullptr;
+        if (host.filename() != "xb2.vromfs.bin")
+            return host;
+        s_gameDir = host.parent_path();
+        std::ifstream in(host, std::ios::binary);
+        std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (s_off || file.size() < 32 || std::memcmp(file.data(), "VRFSX360", 8))
+            return host;
+        std::vector<uint8_t> raw;
+        if (!blades::renderer::Inflate(&file[16], file.size() - 16, raw, Get32(&file[8])) || raw.size() < 16 || !Patch(raw))
+        {
+            Log("Data: %s is used as it is", host.string().c_str());
+            return host;
+        }
+        const std::vector<uint8_t> packed = Store(raw);
+        uint8_t head[16];
+        std::memcpy(head, "VRFSX360", 8);
+        Put32(head + 8, uint32_t(raw.size()));
+        Put32(head + 12, uint32_t(packed.size()));
+        std::error_code ec;
+        fs::create_directories(cache, ec);
+        const fs::path out = cache / "xb2.vromfs.bin", part = cache / "xb2.vromfs.part";
+        {
+            std::ofstream f(part, std::ios::binary | std::ios::trunc);
+            f.write(reinterpret_cast<const char*>(head), 16);
+            f.write(reinterpret_cast<const char*>(packed.data()), std::streamsize(packed.size()));
+            if (!f.good())
+            {
+                Log("Data: could not write %s: the game's own is used", part.string().c_str());
+                return host;
+            }
+        }
+        fs::rename(part, out, ec);
+        if (ec)
+        {
+            Log("Data: could not write %s: the game's own is used", out.string().c_str());
+            return host;
+        }
+        return out;
+    }
+}
+#endif

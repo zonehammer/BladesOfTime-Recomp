@@ -7,6 +7,10 @@
 //   \Device\Harddisk0\Partition1    -> game/hdd       (read/write)
 //   \Device\Harddisk0\Cache0        -> game/hdd/cache (read/write)
 #include "../game.h"
+#if GAME_BLADES
+#include "../blades_data.h"
+#endif
+#include "../game.h"
 #include "fs.h"
 #if GAME_VBFA
 #include "../blades_text.h"
@@ -480,6 +484,11 @@ namespace
         if (!r.device->writable && disposition == OPEN)
             r.host = prompts::SubstituteTexture(r.host, s_hddDir);
 #endif
+#if GAME_BLADES
+        // The game's scripts and texts: a copy with neutral wording (blades_data.cpp).
+        if (r.device && !r.device->writable && disposition == OPEN)
+            r.host = data::Opened(r.host, s_hddDir / "blades_data");
+#endif
 
         std::error_code ec;
         bool exists = fs::exists(r.host, ec);
@@ -614,7 +623,7 @@ namespace
 #endif
             // The logo and legal movies at startup: skip_intro presses A
             // through them (a missing movie is a "dirty disc" to the game).
-            if (ext == ".bik" || (GAME_VBFA && ext == ".usm"))
+            if (ext == ".bik" || (GAME_VBFA && ext == ".usm") || (GAME_BLADES && ext == ".wmv"))
             {
                 std::string file = r.host.filename().string();
                 for (auto& c : file)
@@ -624,6 +633,8 @@ namespace
                     file == "bethsofta2m_legaltext.bik")
 #elif GAME_VBFA
                 if (file == "sega.usm")   // all the startup logos are in this one
+#elif GAME_BLADES
+                if (file == "gaijin.wmv")   // the studio's logo; intro.wmv is the story's
 #else
                 if (file == "thq_logo_hd.bik" || file == "paradoxcp_logo.bik" || file == "nsi_logo.bik" ||
                     file == "title_legal.bik")

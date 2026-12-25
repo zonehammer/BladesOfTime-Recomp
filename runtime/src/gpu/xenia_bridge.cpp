@@ -3319,6 +3319,15 @@ namespace blades::renderer
         return true;
     }
 
+    // A zlib stream whose size unpacked is known (blades_data.cpp).
+    bool Inflate(const uint8_t* data, size_t size, std::vector<uint8_t>& out, size_t outSize)
+    {
+        if (outSize > (256u << 20))
+            return false;
+        out.resize(outSize);
+        return stbi_zlib_decode_buffer(reinterpret_cast<char*>(out.data()), int(outSize), reinterpret_cast<const char*>(data), int(size)) == int(outSize);
+    }
+
     bool Enabled()
     {
         const char* e = std::getenv("BLADES_RENDERER");

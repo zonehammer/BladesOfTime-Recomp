@@ -30,7 +30,8 @@
 #if GAME_QT
 #include "qt_pad_picture.h"
 #endif
-#if GAME_VBFA
+#if GAME_BLADES
+#include "blades_data.h"
 #include "blades_prompt_icons.h"
 #endif
 
@@ -696,94 +697,178 @@ namespace blades::prompts
     }
 #endif
 
-#if GAME_VBFA
+#if GAME_BLADES
     namespace
     {
-        // What a pad button is on the keyboard / mouse (MOVE, LOOK: the sticks).
+        // What a pad button is on the keyboard / mouse (MOVE..., LOOK: the sticks).
         bool IconKey(const char* id, blades::prompt_art::Label& label)
         {
             using blades::prompt_art::Symbol;
             static const struct { const char* id; Symbol sym; } kPad[] = {
                 { "A", Symbol::Cross }, { "B", Symbol::Circle }, { "X", Symbol::Square }, { "Y", Symbol::Triangle },
                 { "LB", Symbol::L1 }, { "RB", Symbol::R1 }, { "LT", Symbol::L2 }, { "RT", Symbol::R2 },
+                { "LTHUMB", Symbol::LPress }, { "RTHUMB", Symbol::RPress },
                 { "START", Symbol::Start }, { "BACK", Symbol::Back }, { "DPAD_UP", Symbol::Up }, { "DPAD_DOWN", Symbol::Down },
                 { "DPAD_LEFT", Symbol::Left }, { "DPAD_RIGHT", Symbol::Right }, { "MOVE", Symbol::LStick }, { "LOOK", Symbol::RStick },
             };
             for (auto& p : kPad)
                 if (!std::strcmp(p.id, id))
                     return KeyboardLabel(p.sym, label);
+            // The left stick pushed one way, or two.
+            static const struct { const char* id; const char* a; const char* b; } kMove[] = {
+                { "MOVE_UP", "move_up", nullptr }, { "MOVE_DOWN", "move_down", nullptr }, { "MOVE_LEFT", "move_left", nullptr },
+                { "MOVE_RIGHT", "move_right", nullptr }, { "MOVE_SIDES", "move_left", "move_right" }, { "MOVE_UPDOWN", "move_up", "move_down" },
+            };
+            for (auto& m : kMove)
+                if (!std::strcmp(m.id, id))
+                {
+                    label.kind = blades::prompt_art::Label::Kind::Text;
+                    label.text = blades::prompt_art::ShortKeyName(FirstKey(m.a));
+                    if (m.b)
+                        label.text += blades::prompt_art::ShortKeyName(FirstKey(m.b));
+                    return !label.text.empty();
+                }
             return false;
         }
     }
 
-    // Viking's button icons (blades_prompt_icons.h), at 4 times their size.
-    bool VikingReplaceTexture(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch,
-                              const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba)
+    // The pad on the controls screen.
+    bool PadPictureTexture(const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba)
+    {
+        const uint32_t w = blades::icons::kPadPictureW, h = blades::icons::kPadPictureH;
+        uint64_t hash = 0xcbf29ce484222325ull;
+        for (size_t i = 0; i < size_t(w) * h / 2; i += 8)
+        {
+            uint64_t v;
+            std::memcpy(&v, data + i, 8);
+            hash = (hash ^ v) * 0x100000001b3ull;
+        }
+        if (hash != blades::icons::kPadPictureHash)
+            return false;
+        if (!rgba)
+        {
+            scale = 2;
+            return true;
+        }
+        // PlayStation: the disc's own picture of that pad, with its own layout (blades_data.cpp).
+        std::vector<uint8_t> lin(size_t(w) * h / 2), other;
+        const bool ps = WantedArt() == Art::PlayStation && blades::data::PackedTexture("controls_screen_ps3*", other, lin.size());
+        if (ps)
+            data = other.data();
+        for (uint32_t y = 0; y < h / 4; y++)
+            for (uint32_t x = 0; x < w / 4; x++)
+            {
+                const uint8_t* s = data + Tiled2D(x, y, w / 4, 3);
+                uint8_t* d = &lin[(size_t(y) * (w / 4) + x) * 8];
+                for (int i = 0; i < 8; i++)
+                    d[i] = s[i ^ 1];
+            }
+        std::vector<blades::prompt_art::Rgba> px(size_t(w) * h);
+        blades::prompt_art::DecodeDxt1(lin.data(), int(w), int(h), px.data());
+        const bool keyboard = WantedArt() == Art::Keyboard;
+        if (ps)
+            *rgba = std::move(blades::icons::Enlarge(px, int(w), int(h), int(scale), false).px);
+        else
+            *rgba = std::move(blades::icons::PadPicture(px, int(scale), keyboard ? blades::icons::Style::Keyboard : blades::icons::Style::Xbox, IconKey).px);
+        blades::Log("Prompts: controls screen picture%s", ps ? " - PlayStation pad" : keyboard ? " with the keys" : "");
+        return true;
+    }
+    bool PlayStationWanted() { return WantedArt() == Art::PlayStation; }
+
+    // Blades of Time's button icons (blades_prompt_icons.h), at 2 to 4 times their size.
+    bool IconSheetTexture(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian,
+                          const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba)
     {
         static const bool s_off = std::getenv("BLADES_NO_HD_TEXTURES") != nullptr;
-        if (s_off || !data || !tiled || endian != 1 || !blades::icons::SizeOfASheet(format, w, h))
+        if (!s_off && data && tiled && endian == 1 && format == 18 && w == blades::icons::kPadPictureW && h == blades::icons::kPadPictureH)
+            return PadPictureTexture(data, scale, rgba);
+        const bool text = format == 2;   // k_8: a font page. Else k_8_8_8_8
+        if (s_off || !data || !tiled || (!text && endian != 2) || !blades::icons::SizeOfASheet(format, w, h))
             return false;
-        std::vector<uint8_t> lin;
+        const size_t bytes = size_t(w) * h * (text ? 1 : 4);
         uint64_t hash = 0xcbf29ce484222325ull;
-        if (format == 15)   // k_4_4_4_4: the font pages
+        for (size_t i = 0; i < bytes; i += 8)
         {
-            const uint32_t row = (w + 31) & ~31u;
-            lin.resize(size_t(w) * h * 2);
-            for (uint32_t y = 0; y < h; y++)
-                for (uint32_t x = 0; x < w; x++)
-                {
-                    const uint8_t* s = data + Tiled2D(x, y, row, 1);
-                    uint8_t* d = &lin[(size_t(y) * w + x) * 2];
-                    d[0] = s[1], d[1] = s[0];
-                }
-            for (uint8_t b : lin)
-                hash = (hash ^ b) * 0x100000001b3ull;
+            uint64_t v;
+            std::memcpy(&v, data + i, 8);
+            hash = (hash ^ v) * 0x100000001b3ull;
         }
-        else if (!LinearBlocks(format, w, h, tiled, endian, pitch, data, lin, hash))
-            return false;
         const blades::icons::Sheet* sheet = blades::icons::Find(format, w, h, hash);
         if (!rgba)
         {
-            // Whichever style is chosen now, so another can be chosen later.
-            if (!sheet)
+            // Whichever style is chosen now, so another can be chosen later. A font page's size
+            // always (nothing else has it): the page may not be loaded yet.
+            if (!sheet && !text)
                 return false;
-            scale = sheet->scale;
+            scale = uint32_t(std::clamp(blades::options::RunningResolutionScale(), 2, 4));
             return true;
         }
-        using namespace blades::prompt_art;
+        using blades::prompt_art::Rgba;
         std::vector<Rgba> px(size_t(w) * h);
-        if (format == 15)
-            for (size_t i = 0; i < px.size(); i++)
+        for (uint32_t y = 0; y < h; y++)
+            for (uint32_t x = 0; x < w; x++)
             {
-                const uint32_t v = lin[i * 2] | lin[i * 2 + 1] << 8;
-                px[i] = { uint8_t((v >> 8 & 15) * 17), uint8_t((v >> 4 & 15) * 17), uint8_t((v & 15) * 17), uint8_t((v >> 12) * 17) };
+                const uint8_t* s = data + Tiled2D(x, y, w, text ? 0 : 2);
+                px[size_t(y) * w + x] = text ? Rgba{ s[0], s[0], s[0], s[0] } : Rgba{ s[1], s[2], s[3], s[0] };
             }
-        else if (format == 19)
-            blades::icons::DecodeDxt3(lin.data(), int(w), int(h), px.data());
-        else
-            DecodeDxt5(lin.data(), int(w), int(h), px.data());
         const Art art = WantedArt();
         const auto style = art == Art::Xbox ? blades::icons::Style::Xbox : art == Art::PlayStation ? blades::icons::Style::PlayStation : blades::icons::Style::Keyboard;
         blades::icons::Canvas out = sheet ? blades::icons::Redraw(*sheet, px, int(scale), style, IconKey)
-                                        : blades::icons::Enlarge(px, int(w), int(h), int(scale), format == 15);
+                                          : blades::icons::Enlarge(px, int(w), int(h), int(scale), false);
         *rgba = std::move(out.px);
-        if (format == 15)   // the game's fetch swaps red and blue
+        if (!text)   // the game's fetch swaps red and blue
             for (size_t i = 0; i + 3 < rgba->size(); i += 4)
                 std::swap((*rgba)[i], (*rgba)[i + 2]);
+        static const char* kArt[] = { "Xbox", "PlayStation", "keyboard / mouse" };
         if (sheet)
-        {
-            static const char* kArt[] = { "Xbox", "PlayStation", "keyboard / mouse" };
             blades::Log("Prompts: %s - %s icons", sheet->name, kArt[int(art)]);
-        }
+        else
+            blades::Log("Prompts: a %ux%u font page that isn't known (%016llX)", w, h, (unsigned long long)hash);
         return true;
+    }
+
+    // The symbols inside text get their colour from the game's scripts ("<color=#00CC00><B>" and
+    // the symbol): the Xbox buttons' colours. The colour of the wanted button goes in as a text
+    // is laid out.
+    void ColourTextSymbols(uint8_t* text)
+    {
+        static const char* kHead = "<color=#";
+        const Art art = WantedArt();
+        for (char* p = reinterpret_cast<char*>(text); (p = std::strstr(p, kHead)) != nullptr; p += 8)
+        {
+            const auto* u = reinterpret_cast<const uint8_t*>(p);
+            const size_t left = strnlen(p, 36);
+            const char* kTags[] = { "><B>", "><font=xbox360sym>", "><font=xbox360sym_big>" };
+            size_t at = 0;   // where the symbol is (U+F041...)
+            for (const char* tag : kTags)
+                if (left >= 14 + std::strlen(tag) + 3 && !std::memcmp(p + 14, tag, std::strlen(tag)))
+                    at = 14 + std::strlen(tag);
+            if (!at || u[at] != 0xEF || u[at + 1] != 0x81)
+                continue;
+            static const struct { uint8_t last; const char* colour[3]; } kButtons[] = {
+                { 0x81, { "00CC00", "7DB4F5", "ffe1b3" } },   // A, cross
+                { 0x82, { "CC0000", "F05A64", "ffe1b3" } },   // B, circle
+                { 0x98, { "0072BC", "E08CC8", "ffe1b3" } },   // X, square
+                { 0x99, { "F79933", "3CD2A0", "ffe1b3" } },   // Y, triangle
+            };
+            for (auto& b : kButtons)
+                if (b.last == u[at + 2] && std::memcmp(p + 8, b.colour[int(art)], 6))
+                {
+                    std::memcpy(p + 8, b.colour[int(art)], 6);
+                    static bool s_logged = false;
+                    if (!s_logged)
+                        blades::Log("Prompts: symbols in text take the wanted buttons' colours");
+                    s_logged = true;
+                }
+        }
     }
 #endif
 
     bool ReplaceTexture(uint32_t format, uint32_t w, uint32_t h, bool tiled, uint32_t endian, uint32_t pitch,
                         const uint8_t* data, uint32_t& scale, std::vector<uint8_t>* rgba)
     {
-#if GAME_VBFA
-        return VikingReplaceTexture(format, w, h, tiled, endian, pitch, data, scale, rgba);
+#if GAME_BLADES
+        return IconSheetTexture(format, w, h, tiled, endian, data, scale, rgba);
 #endif
 #if GAME_QT
         return BladesReplaceTexture(format, w, h, tiled, endian, pitch, data, scale, rgba);
@@ -1577,5 +1662,32 @@ namespace blades::prompts
         }
         was = now;
     }
+}
+#endif
+
+// ---- Blades of Time: the text layout ----
+// Reads the markup in a text (r5, UTF-8).
+#if GAME_BLADES
+namespace blades::prompts { void ColourTextSymbols(uint8_t* text); bool PlayStationWanted(); }
+
+// The scripts' get_utf8_char(code). For the code E7F0 it answers "1" when PlayStation buttons
+// are wanted, else "0" (blades_data.cpp has the scripts ask, as the controls screen opens).
+extern "C" void __imp__sub_8214D7E8(PPCContext& ctx, uint8_t* base);
+PPC_FUNC(sub_8214D7E8)
+{
+    if (ctx.r3.u32 == 0xE7F0)
+    {
+        ctx.r3.u64 = blades::prompts::PlayStationWanted() ? '1' : '0';
+        blades::Log("Prompts: the controls screen shows %s", ctx.r3.u32 == '1' ? "the PlayStation pad" : "the other pad");
+    }
+    __imp__sub_8214D7E8(ctx, base);
+}
+
+extern "C" void __imp__sub_8232C950(PPCContext& ctx, uint8_t* base);
+PPC_FUNC(sub_8232C950)
+{
+    if (ctx.r5.u32 >= 0x10000)
+        blades::prompts::ColourTextSymbols(base + ctx.r5.u32);
+    __imp__sub_8232C950(ctx, base);
 }
 #endif
