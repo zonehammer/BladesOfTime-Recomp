@@ -7,7 +7,7 @@
 
 Layout of the folder:
     blades-recomp-<version>/
-      Viking Launcher.exe         settings window with a Play button (start here)
+      Blades of Time Launcher.exe         settings window with a Play button (start here)
       BladesRecomp.exe            the game (starts straight away, skipping the launcher)
       README.txt               how to run it, controls, settings
       THIRD-PARTY-NOTICES.txt  licences of the libraries inside the exe
@@ -68,7 +68,7 @@ Put your extracted Blades of Time disc in game\\extracted, so that this file exi
     game\\extracted\\default.xex
 (tools\\prepare_game.py in the source tree extracts it from your disc image.)
 
-Then double-click "Viking Launcher.exe": choose your settings and press Play.
+Then double-click "Blades of Time Launcher.exe": choose your settings and press Play.
 (BladesRecomp.exe starts the game directly with the last settings.)
 
 Requirements: a DirectX 12 graphics card (Vulkan 1.1 is the fallback) and an
@@ -172,7 +172,7 @@ def main():
     shutil.copy2(exe, os.path.join(out, os.path.basename(exe)))
     launcher = os.path.join(os.path.dirname(exe), "BladesLauncher.exe")
     if os.path.exists(launcher):
-        shutil.copy2(launcher, os.path.join(out, "Viking Launcher.exe"))
+        shutil.copy2(launcher, os.path.join(out, "Blades of Time Launcher.exe"))
     else:
         print("   (no BladesLauncher.exe in the build - the package has the game only)")
     # HD button icons (the project's own drawings, assets/hd_textures).
@@ -229,9 +229,9 @@ def main():
     print("\n== Done: " + out)
     if not has_game:
         print("   Put your extracted disc in game\\extracted (default.xex and the folders next to it),")
-        print("   or run again with --with-game. Then double-click \"Viking Launcher.exe\".")
+        print("   or run again with --with-game. Then double-click \"Blades of Time Launcher.exe\".")
     else:
-        print("   Double-click \"Viking Launcher.exe\" to play.")
+        print("   Double-click \"Blades of Time Launcher.exe\" to play.")
 
 
 if __name__ == "__main__":

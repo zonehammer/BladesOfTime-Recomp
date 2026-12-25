@@ -294,11 +294,17 @@ GUEST_IMPORT(XAudioSubmitRenderDriverFrame)
 #endif
     if (apu::Output* out = OutputForDriver(Arg(ctx, 0)))
         apu::SubmitFrame(out, Arg(ctx, 1));
-    // BLADES_AUDIO_DUMP=<file>: the mix as raw 48 kHz floats, front left and right (for tests).
-    static std::FILE* const dump = [] {
-        const char* path = std::getenv("BLADES_AUDIO_DUMP");
-        return path ? std::fopen(path, "wb") : nullptr;
-    }();
+    // BLADES_AUDIO_DUMP=<file>: the mix as raw 48 kHz floats, front left and right (for tests),
+    // one file for each output (<file>.0, <file>.1...).
+    static const char* const dumpPath = std::getenv("BLADES_AUDIO_DUMP");
+    static std::FILE* dumps[kMaxAudioClients] = {};
+    std::FILE* dump = nullptr;
+    if (uint32_t client = Arg(ctx, 0) & 0xFFFF; dumpPath && client < uint32_t(kMaxAudioClients))
+    {
+        if (!dumps[client])
+            dumps[client] = std::fopen((std::string(dumpPath) + "." + std::to_string(client)).c_str(), "wb");
+        dump = dumps[client];
+    }
     if (dump)
     {
         uint32_t out[512];

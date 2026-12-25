@@ -38,7 +38,7 @@ def say(msg):
 
 
 def fetch(url, what=None):
-    req = urllib.request.Request(url, headers={"User-Agent": "Viking-Setup", "Accept": "application/octet-stream, */*"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Blades-Setup", "Accept": "application/octet-stream, */*"})
     with urllib.request.urlopen(req, timeout=60) as r:
         total = int(r.headers.get("Content-Length") or 0)
         data = io.BytesIO()

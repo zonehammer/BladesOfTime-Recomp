@@ -711,7 +711,7 @@ namespace
             return;
         }
         wchar_t file[MAX_PATH] = {};
-        std::wstring name = L"Viking-saves-" + Stamp() + L".zip";
+        std::wstring name = L"Blades-saves-" + Stamp() + L".zip";
         wcsncpy(file, name.c_str(), MAX_PATH - 1);
         wchar_t docs[MAX_PATH] = {};
         SHGetFolderPathW(nullptr, CSIDL_PERSONAL, nullptr, 0, docs);
@@ -1017,7 +1017,7 @@ namespace
     std::string HttpsGet(const wchar_t* host, const wchar_t* path)
     {
         std::string body;
-        HINTERNET session = WinHttpOpen(L"Viking-Launcher", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+        HINTERNET session = WinHttpOpen(L"Blades-Launcher", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
                                         WINHTTP_NO_PROXY_BYPASS, 0);
         if (!session)
             return body;
