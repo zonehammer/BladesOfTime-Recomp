@@ -1671,7 +1671,8 @@ namespace blades::prompts
 namespace blades::prompts { void ColourTextSymbols(uint8_t* text); bool PlayStationWanted(); }
 
 // The scripts' get_utf8_char(code). For the code E7F0 it answers "1" when PlayStation buttons
-// are wanted, else "0" (blades_data.cpp has the scripts ask, as the controls screen opens).
+// are wanted, else "0" (blades_data.cpp has the scripts ask, as the controls screen opens);
+// for E7F1 to E7F6 whether a cheat is on.
 extern "C" void __imp__sub_8214D7E8(PPCContext& ctx, uint8_t* base);
 PPC_FUNC(sub_8214D7E8)
 {
@@ -1679,6 +1680,21 @@ PPC_FUNC(sub_8214D7E8)
     {
         ctx.r3.u64 = blades::prompts::PlayStationWanted() ? '1' : '0';
         blades::Log("Prompts: the controls screen shows %s", ctx.r3.u32 == '1' ? "the PlayStation pad" : "the other pad");
+    }
+    else if (ctx.r3.u32 > 0xE7F0 && ctx.r3.u32 <= 0xE7F6)
+    {
+        static const struct { const char* name; bool (*on)(); } kCheats[] = {
+            { "god mode", blades::options::GodMode },        { "one-hit kills", blades::options::OneHitKills },
+            { "infinite rage", blades::options::InfiniteGauge }, { "infinite ammo", blades::options::InfiniteAmmo },
+            { "infinite heal points", blades::options::InfiniteHeals }, { "instant time rewind", blades::options::InstantRewind },
+        };
+        static bool s_was[6] = {};
+        const uint32_t i = ctx.r3.u32 - 0xE7F1;
+        const bool on = kCheats[i].on();
+        if (on != s_was[i])
+            blades::Log("Cheats: %s %s", kCheats[i].name, on ? "on" : "off");
+        s_was[i] = on;
+        ctx.r3.u64 = on ? '1' : '0';
     }
     __imp__sub_8214D7E8(ctx, base);
 }

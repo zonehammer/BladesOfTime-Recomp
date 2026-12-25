@@ -126,11 +126,48 @@ namespace blades::data
             return 1;
         }
 
+        // ---- Cheats ----
+        // The scripts ask as they go whether one is on (get_utf8_char, prompts.cpp), so they work
+        // at once. God mode and one-hit kills stand beside the game's own hidden switches for them.
+        const char* const kCheats =
+            "function recomp_on(n) { return ::get_utf8_char(0xE7F0 + n) == \"1\" }\r\n"
+            "function recomp_cheats(h)\r\n"
+            "{\r\n"
+            "  if (h.native.isDead() || h.native.state.life <= 0)\r\n"
+            "    return;\r\n"
+            "  if (::recomp_on(1) && h.native.state.life < h.native.maxLife)\r\n"
+            "    h.native.state.life = h.native.maxLife;\r\n"
+            "  if (::recomp_on(3) && h.rage < h.max_rage)\r\n"
+            "    h.rage = h.max_rage.tofloat();\r\n"
+            "  if (::recomp_on(4) && h.extWeapon && h.extWeapon.weapon && !h.extWeapon.weapon.infiniteAmmo &&\r\n"
+            "      h.extWeapon.weapon.maxBullets > 0 && h.extWeapon.weapon.numBullets < h.extWeapon.weapon.maxBullets)\r\n"
+            "    h.extWeapon.weapon.numBullets = h.extWeapon.weapon.maxBullets;\r\n"
+            "  if (::recomp_on(5) && ::regen_count < 3)\r\n"
+            "    ::regen_count = 3;\r\n"
+            "  local t = ::timingMark;\r\n"
+            "  if (::recomp_on(6) && t && !t.useWindOff && t.timeFromStop >= 0 && t.timeFromStop < t.coolDown)\r\n"
+            "    t.timeFromStop = t.coolDown;\r\n"
+            "}\r\n\r\n";
+        int HeroCheats(std::string& nut)
+        {
+            const size_t hero = nut.find("class CharacterHero extends CharacterBaseHero");
+            const size_t at = hero == std::string::npos ? hero : nut.find("if(cachedOrigin.y < ::default_death_trigger_height", hero);
+            if (at == std::string::npos)
+                return 0;
+            nut.insert(at, "if (this == ::mainHero) ::recomp_cheats(this);\r\n    ");
+            const int god = ReplaceAll(nut, "::isGodMode()", "(::isGodMode() || ::recomp_on(1))");
+            nut.insert(hero, kCheats);
+            return 1 + god;
+        }
+        int OneHitCheat(std::string& nut) { return ReplaceAll(nut, "::isDevastation()", "(::isDevastation() || ::recomp_on(2))"); }
+
         struct Change { const char* file; const char* what; std::function<int(std::string&)> apply; };
         const std::vector<Change>& Changes()
         {
             static const std::vector<Change> changes = {
                 { "lang\\xb2_specific_xbox360.csv", "messages in neutral words", NeutralWords },
+                { "scripts\\common\\hero.nut", "cheats for the hero", HeroCheats },
+                { "scripts\\common\\walker_classes.nut", "cheats for the enemies", OneHitCheat },
                 { "gui\\menu\\controls.blk", "a PlayStation pad's layout", PlayStationPad },
                 { "scripts\\gui\\menu\\mainmenu.nut", "picks the pad", PickPad },
                 { "scripts\\gui\\hud\\hud.nut", "picks the pad", PickPad },

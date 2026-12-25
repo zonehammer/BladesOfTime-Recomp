@@ -67,6 +67,10 @@ namespace blades::options
     bool InfiniteGauge();    // the Battle Gauge
     void SetInfiniteGauge(bool v);
     // Stranglehold's cheats (ini_override.cpp; next start).
+    bool InfiniteHeals();      // Blades of Time: heal points
+    void SetInfiniteHeals(bool v);
+    bool InstantRewind();      // Blades of Time: no wait between time rewinds
+    void SetInstantRewind(bool v);
     bool OneHitKills();
     void SetOneHitKills(bool v);
     bool InfiniteTequila();

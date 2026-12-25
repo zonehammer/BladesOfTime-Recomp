@@ -2556,6 +2556,29 @@ namespace
         }
 #endif
 
+#if GAME_BLADES
+        // Cheats (blades_data.cpp): they work at once, in the middle of a fight too.
+        void TabCheats()
+        {
+            if (!BeginRows("cheats"))
+                return;
+            static const struct { const char* label; const char* help; bool (*get)(); void (*set)(bool); } kRows[] = {
+                { "God mode", "Hits take no health off you. Falling out of the level still kills.", blades::options::GodMode, blades::options::SetGodMode },
+                { "One-hit kills", "Any hit of yours kills an enemy. Turn it off if a boss fight gets stuck.", blades::options::OneHitKills, blades::options::SetOneHitKills },
+                { "Infinite rage", "The rage for your magic stays full.", blades::options::InfiniteGauge, blades::options::SetInfiniteGauge },
+                { "Infinite ammo", "Your guns never run out.", blades::options::InfiniteAmmo, blades::options::SetInfiniteAmmo },
+                { "Infinite heal points", "You always have three heal points.", blades::options::InfiniteHeals, blades::options::SetInfiniteHeals },
+                { "Instant time rewind", "No wait before you can rewind time again.", blades::options::InstantRewind, blades::options::SetInstantRewind },
+            };
+            for (const auto& row : kRows)
+            {
+                bool on = row.get();
+                if (RowCheck(row.label, &on, row.help))
+                    row.set(on);
+            }
+            EndRows();
+        }
+#endif
 #if GAME_VBFA
         // Cheats (blades_cheats.cpp): they work at once, in the middle of a fight too.
         void TabCheats()
@@ -2692,6 +2715,9 @@ namespace
                 { "Controls", "Controller, mouse and keyboard.", [&] { TabControls(); } },
 #if GAME_LP2
                 { "Cheats", "God mode, ammo, thermal energy and the Battle Gauge.", [&] { TabCheats(); } },
+#endif
+#if GAME_BLADES
+                { "Cheats", "God mode, one-hit kills, rage, ammo, heal points and time rewind.", [&] { TabCheats(); } },
 #endif
 #if GAME_VBFA
                 { "Cheats", "God mode, one-hit kills, rage, throwing weapons and gold.", [&] { TabCheats(); } },

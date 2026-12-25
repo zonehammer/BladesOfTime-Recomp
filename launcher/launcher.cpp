@@ -590,6 +590,14 @@ namespace
         s_ini.Set("god_mode_p2", Checked(kCheatGod2));
         s_ini.Set("infinite_sp_p2", Checked(kCheatGauge2));
 #endif
+#if GAME_BLADES
+        s_ini.Set("god_mode", Checked(kCheatGod));
+        s_ini.Set("one_hit_kills", Checked(kCheatOneHit));
+        s_ini.Set("infinite_rage", Checked(kCheatGauge));
+        s_ini.Set("infinite_ammo", Checked(kCheatAmmo));
+        s_ini.Set("infinite_heals", Checked(kCheatEnergy));
+        s_ini.Set("instant_rewind", Checked(kCheatBoost));
+#endif
 #if GAME_VBFA
         s_ini.Set("god_mode", Checked(kCheatGod));
         s_ini.Set("one_hit_kills", Checked(kCheatOneHit));
@@ -1637,6 +1645,16 @@ namespace
               L"Your thermal energy fills up the first time you use some, and stays full.");
         Check(kCheatGauge, L"Infinite Battle Gauge", ini.Get("infinite_gauge", 0) != 0, L"Dying costs no Battle Gauge, so you can always come back.");
 
+#endif
+#if GAME_BLADES
+        // Cheats (blades_data.cpp, as the F1 menu's Cheats page).
+        AddSection(L"Cheats", L"God mode, one-hit kills, rage, ammo, heal points and time rewind.");
+        Check(kCheatGod, L"God mode", ini.Get("god_mode", 0) != 0, L"Hits take no health off you. Falling out of the level still kills.");
+        Check(kCheatOneHit, L"One-hit kills", ini.Get("one_hit_kills", 0) != 0, L"Any hit of yours kills an enemy. Turn it off if a boss fight gets stuck.");
+        Check(kCheatGauge, L"Infinite rage", ini.Get("infinite_rage", 0) != 0, L"The rage for your magic stays full.");
+        Check(kCheatAmmo, L"Infinite ammo", ini.Get("infinite_ammo", 0) != 0, L"Your guns never run out.");
+        Check(kCheatEnergy, L"Infinite heal points", ini.Get("infinite_heals", 0) != 0, L"You always have three heal points.");
+        Check(kCheatBoost, L"Instant time rewind", ini.Get("instant_rewind", 0) != 0, L"No wait before you can rewind time again.");
 #endif
 #if GAME_VBFA
         // Cheats (blades_cheats.cpp, as the F1 menu's Cheats page).
