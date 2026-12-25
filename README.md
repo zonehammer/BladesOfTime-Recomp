@@ -32,38 +32,38 @@ The launcher:
 | <img src="docs/screenshots/launcher-general.jpg" alt="Launcher, General page"> | <img src="docs/screenshots/launcher-display.jpg" alt="Launcher, Display page"> |
 | <img src="docs/screenshots/launcher-performance.jpg" alt="Launcher, Performance page"> | <img src="docs/screenshots/launcher-controls.jpg" alt="Launcher, Controls page"> |
 
-The F1 menu over the running game, and the first island:
+The F1 menu over the running game, and the first fight:
 
 | | |
 |:---:|:---:|
-| <img src="docs/screenshots/f1-menu.jpg" alt="The F1 menu over the game"> | <img src="docs/screenshots/gameplay.jpg" alt="Running towards a rune stone on the first island"> |
+| <img src="docs/screenshots/f1-menu.jpg" alt="The F1 menu over the game"> | <img src="docs/screenshots/gameplay.jpg" alt="The first fight in Volcanic Dale"> |
 
 ## Features
 
 | | |
 |---|---|
-| **Frame rate** | 30 (the game's own), 40, 60, 120 and up to your monitor's rate, at the right game speed |
+| **Frame rate** | 60 by default; 30 (the game's own), 40, 120 and up to your monitor's rate, at the right game speed |
 | **Resolution** | 720p, 1440p or 4K |
-| **Field of view** | 60 to 110 degrees (the game's own is 86), changes straight away |
+| **Field of view** | 60 to 110 degrees (the game's own is 90), changes straight away; cutscenes keep their framing |
 | **V-Sync and pacing** | Each frame is shown for the same number of screen refreshes when the frame rate divides evenly into your monitor's |
 | **Handheld preset** | One button: 720p with upscaling at an even 40 FPS |
 | **Mouse aim** | The mouse turns the camera directly, not through a pretend stick; play with WASD or your own key bindings |
-| **Button prompts** | A B X Y, PlayStation or keyboard / mouse in the game's own menus, map and speech bubbles; they follow what you are using, or you pick |
+| **Button prompts** | A B X Y, PlayStation or keyboard / mouse in the game's own menus, tips and HUD; they follow what you are using, or you pick |
 | **Picture** | FXAA and SMAA, AMD FSR and CAS, NVIDIA NIS, 16x texture filtering, brightness, contrast, gamma, colour and screen filters |
 | **Controls** | Controllers with adjustable stick dead zones, vibration, and a controller test |
-| **Cheats** | God mode, one-hit kills, infinite rage, infinite throwing weapons and endless gold, all off unless you turn them on |
+| **Cheats** | God mode, one-hit kills, infinite rage, infinite ammo, infinite heal points and instant time rewind, all off unless you turn them on |
 | **Launcher and F1 menu** | In the game's own style; both work with a controller (Back + Start opens the F1 menu) |
 | **Saves** | Backed up when you start the game |
 | **Languages** | English, German, French, Spanish and Italian |
 
 ## Status
 
-**Early.** It starts, plays, loads and saves, and the start of the first island runs at the right speed
-from 30 to 360 FPS. Nobody has played it from start to finish yet, so please
+**Early.** It starts, plays, loads and saves, and the start of the first level runs at the right speed
+from 30 to 120 FPS. Nobody has played it from start to finish yet, so please
 [report](https://github.com/zonehammer/BladesOfTime-Recomp/issues) what you find.
 
-Not tested yet: the later islands and the big battles, fighting and jumping at high frame rates, lip-sync in the
-cutscenes, handheld PCs and Linux.
+Not tested yet: anything after the start of the first level, the online Outbreak mode, the infinite ammo and instant
+time rewind cheats, handheld PCs and Linux.
 
 ## What's new
 
@@ -132,6 +132,7 @@ for x64, then run on a small runtime that plays the part of the console.
   [FFmpeg](https://ffmpeg.org/), [NVIDIA Image Scaling](https://github.com/NVIDIAGameWorks/NVIDIAImageScaling).
 
 It is built on the runtime, launcher and tools of the earlier recomps:
+[Viking: Battle for Asgard](https://github.com/zonehammer/VickingsBFA-Recomp),
 [Quantum Theory](https://github.com/zonehammer/QuantumTheory-Recomp),
 [Dynasty Warriors: Gundam 3](https://github.com/zonehammer/DWGundam3-Recomp),
 [Lost Planet 2](https://github.com/zonehammer/LostPlanet2-Recomp),
@@ -147,5 +148,5 @@ It is built on the runtime, launcher and tools of the earlier recomps:
 The project's own code is released under the [MIT licence](LICENSE); the third-party projects keep their own
 licences. It contains no game code or assets, and the icon, launcher background and banner aren't taken from the
 game's files. It is intended for people who own a legitimate copy of Blades of Time. It is not
-affiliated with or endorsed by SEGA or The Creative Assembly. Blades of Time is a trademark of its
+affiliated with or endorsed by the game's developer or publisher. Blades of Time is a trademark of its
 respective owner.
