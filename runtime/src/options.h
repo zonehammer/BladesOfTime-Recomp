@@ -71,6 +71,13 @@ namespace blades::options
     void SetInfiniteHeals(bool v);
     bool InstantRewind();      // Blades of Time: no wait between time rewinds
     void SetInstantRewind(bool v);
+    // Blades of Time's Customise page (blades_custom.cpp, blades_data.cpp).
+    bool OwnColours();         // next start
+    void SetOwnColours(bool v);
+    int Costume();             // 0 as chosen in the game, 1 .. 6 (next checkpoint)
+    void SetCostume(int v);
+    int SwordLook();           // 0 the ones she carries, 1 .. 9 (next checkpoint)
+    void SetSwordLook(int v);
     bool OneHitKills();
     void SetOneHitKills(bool v);
     bool InfiniteTequila();

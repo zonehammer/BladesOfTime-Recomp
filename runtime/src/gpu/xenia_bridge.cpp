@@ -2464,6 +2464,26 @@ namespace
 #endif
 
 #if GAME_BLADES
+        // The launcher's Customise page has the colours' editor; these are its other rows.
+        void TabCustomise()
+        {
+            if (!BeginRows("customise"))
+                return;
+            static const char* kOutfits[] = { "As chosen in the game", "Base costume", "Winter costume", "Skyguard costume", "Dragon form", "Play as Zero", "Play as Michelle" };
+            static const char* kSwords[] = { "As the ones she carries", "Katanas", "Swords of Anger", "Swords of the Shining Star", "Swords of Emerald Light",
+                                             "Swords of Dragon Might", "Swords of Blood Ruby", "Swords of the Golem Age", "Swords of Swift Revenge", "Chaos Swords of the Vicar" };
+            int outfit = blades::options::Costume();
+            if (RowCombo("Outfit", &outfit, kOutfits, int(std::size(kOutfits)), "What she wears in the story, or who you play as. From the next checkpoint or level; Zero and Michelle from the next start of the game."))
+                blades::options::SetCostume(outfit);
+            int sword = blades::options::SwordLook();
+            if (RowCombo("Swords' look", &sword, kSwords, int(std::size(kSwords)), "How her swords look. What they can do stays that of the ones she carries. From the next checkpoint or level."))
+                blades::options::SetSwordLook(sword);
+            bool own = blades::options::OwnColours();
+            if (RowCheck("Use my colours", &own, "The colours and paint you made in the launcher (Customise). Takes effect at the next start."))
+                blades::options::SetOwnColours(own);
+            EndRows();
+        }
+
         // Cheats (blades_data.cpp): they work at once, in the middle of a fight too.
         void TabCheats()
         {
@@ -2616,6 +2636,9 @@ namespace
             struct Section { const char* name; const char* hint; std::function<void()> draw; };
             const Section sections[] = {
                 { "General", "Language, button prompts and saves.", [&] { TabGeneral(); } },
+#if GAME_BLADES
+                { "Customise", "Her outfit, her swords and your own colours.", [&] { TabCustomise(); } },
+#endif
                 { "Display", "Window, resolution, field of view and V-Sync.", [&] { TabDisplay(); } },
                 { "Graphics", "Anti-aliasing, scaling and the look of the picture.", [&] { TabGraphics(); } },
                 { "Performance", "Frame rate and shader loading.", [&] { TabPerformance(); } },

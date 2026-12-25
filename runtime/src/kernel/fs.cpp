@@ -8,6 +8,7 @@
 //   \Device\Harddisk0\Cache0        -> game/hdd/cache (read/write)
 #include "../game.h"
 #if GAME_BLADES
+#include "../blades_custom.h"
 #include "../blades_data.h"
 #endif
 #include "../game.h"
@@ -296,6 +297,7 @@ namespace
         // the console, though they are finished by then. Blades of Time
         // takes any other answer for a failure ("Corrupted Game Data").
         bool async = false;
+        bool custom = false;   // parts of it are the player's own (blades_custom.cpp)
         uint32_t Answer(uint32_t status) const
         {
             return async && status == STATUS_SUCCESS ? STATUS_PENDING : status;
@@ -538,6 +540,9 @@ namespace
                 f->fp = std::fopen(r.host.string().c_str(), "rb");
             if (!f->fp)
                 return fail(STATUS_ACCESS_DENIED);
+#if GAME_BLADES
+            f->custom = !r.device->writable && custom::Opened(r.host, s_hddDir / "customise" / "game");
+#endif
         }
 
         if (!f->isDirectory)
@@ -801,6 +806,10 @@ GUEST_IMPORT(NtReadFile)
 #endif
         if (got && f->position + got <= f->gameText.size())
             std::memcpy(HostPtr(buffer), f->gameText.data() + f->position, got);
+#if GAME_BLADES
+        if (f->custom && got)
+            custom::Read(f->position, HostPtr(buffer), got);
+#endif
         f->position += got;
         if (f->movie && got)
             s_movieReadMs = NowMs();
@@ -833,6 +842,10 @@ GUEST_IMPORT(NtReadFileScatter)
             size_t got = ReadToGuest(f->fp, page, want);
             if (got && f->position + total + got <= f->gameText.size())
                 std::memcpy(HostPtr(page), f->gameText.data() + f->position + total, got);
+#if GAME_BLADES
+            if (f->custom && got)
+                custom::Read(f->position + total, HostPtr(page), got);
+#endif
             music::GameRead(page, uint32_t(got), !f->music.empty());
             total += got;
             if (got < want)

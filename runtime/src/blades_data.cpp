@@ -10,6 +10,7 @@
 #include "blades_data.h"
 #include "blades_text.h"
 #include "log.h"
+#include "options.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -161,12 +162,144 @@ namespace blades::data
         }
         int OneHitCheat(std::string& nut) { return ReplaceAll(nut, "::isDevastation()", "(::isDevastation() || ::recomp_on(2))"); }
 
+        // ---- Customise ----
+        // The chosen outfit is put on as the game's own book and story do it (set_hero_model_number,
+        // which loads it), each time she is made: at every level and checkpoint. The save keeps
+        // the game's own choice beside it, for when ours is turned off. In the story's dragon
+        // part (m_5), behind the main menu and in Outbreak the game decides.
+        const char* const kOutfit =
+            "function recomp_pick(n) { return ::get_utf8_char(0xE7F8 + n)[0] - 48 }\r\n"
+            "function recomp_wear(game)\r\n"
+            "{\r\n"
+            "  local n = ::recomp_pick(0);\r\n"
+            "  if (::isOutbreakMode() || ::check_point == \"menu\" || (game == 5 && ::current_level_name == \"m_5\"))\r\n"
+            "    return game;\r\n"
+            "  local blk = ::get_global_data_block();\r\n"
+            "  local own = blk.getInt(\"recomp_own_model\", -1);\r\n"
+            "  if (own < 0 || game != blk.getInt(\"recomp_worn_model\", -1))\r\n"
+            "    own = game;\r\n"
+            "  local wear = (n < 1 || n > 6) ? own : [0, 2, 4, 5, 6, 7][n - 1];\r\n"
+            "  if (n > 0 || blk.getInt(\"recomp_own_model\", -1) >= 0)\r\n"
+            "  {\r\n"
+            "    blk.setInt(\"recomp_own_model\", n > 0 ? own : -1);\r\n"
+            "    blk.setInt(\"recomp_worn_model\", n > 0 ? wear : -1);\r\n"
+            "  }\r\n"
+            "  return wear;\r\n"
+            "}\r\n\r\n";
+        int Outfit(std::string& nut)
+        {
+            const std::string make = "function create_hero(tm, camera_dir = null)", change = "function set_hero_model(model_index)";
+            const size_t in = nut.find(make), later = nut.find(change);
+            const size_t at = in == std::string::npos ? in : nut.find('{', in), to = later == std::string::npos ? later : nut.find('{', later);
+            if (at == std::string::npos || to == std::string::npos || to < at)
+                return 0;
+            nut.insert(to + 1, "\r\n  model_index = ::recomp_wear(model_index);");
+            nut.insert(at + 1, "\r\n  if (camera_dir == null)\r\n  {\r\n    local wear = ::recomp_wear(::get_hero_model_number());\r\n"
+                               "    if (wear != ::get_hero_model_number())\r\n      ::set_hero_model_number(wear);\r\n  }");
+            nut.insert(in, kOutfit);
+            return 1;
+        }
+        bool s_others = false;   // started with Zero or Michelle chosen
+        // The game has no story scenes for Zero and Michelle as the hero: Ayumi plays her own part
+        // in those, with the katanas where Zero's sword has no copy for scenes. The copy of the
+        // hero that a time rewind leaves behind is the hero they play as.
+        int OthersInStory(std::string& nut)
+        {
+            int n = 0;
+            for (const char* who : { "zero", "michelle" })
+            {
+                const size_t at = nut.find(std::string("cs_blk = \"") + who + "_cs_base\"");
+                const size_t copy = at == std::string::npos ? at : nut.find("tr_blk = \"clone_ayumi_base\"", at);
+                if (copy == std::string::npos)
+                    return 0;
+                nut.replace(copy, std::strlen("tr_blk = \"clone_ayumi_base\""), std::string("tr_blk = \"recomp_clone_") + who + "\"");
+                nut.replace(at, std::strlen("cs_blk = \"\"") + std::strlen(who) + std::strlen("_cs_base"), "cs_blk = \"ayumi_cs_base\"");
+                n++;
+            }
+            n += ReplaceAll(nut, "  return res + \"_cs_weapon\";", "  return (::get_hero_model_number() == 6 ? \"katana\" : res) + \"_cs_weapon\";");
+            return n;
+        }
+        // The files of two costumes the game leaves out describe their copies.
+        int Copies(std::string& nut)
+        {
+            nut += "\r\nchars.recomp_clone_zero <- delegate chars.clone_hero_base:\r\n{\r\n  anim=\"gameData/characters/hero_clone_summer\"\r\n}\r\n"
+                   "chars.recomp_clone_michelle <- delegate chars.clone_hero_base:\r\n{\r\n  anim=\"gameData/characters/hero_clone_schoolgirl\"\r\n}\r\n";
+            return 1;
+        }
+        int CopyOf(std::string& blk, const char* costume, const char* who)
+        {
+            return s_others ? ReplaceAll(blk, std::string("resource:t=\"main_character_clone_") + costume + "\"", std::string("resource:t=\"") + who + "\"") +
+                                  ReplaceAll(blk, "\nfastPhysRes:t=", "\n//fastPhysRes:t=")   // that is her hair's
+                            : 0;
+        }
+        // What is loaded with each hero (by number) for those scenes. Ayumi's scene model also
+        // needs her base costume, and the katanas': they stay loaded, but only for a game started as one of the two.
+        int SceneModels(std::string& blk)
+        {
+            if (s_others)
+                for (const char* list : { "\n__common {", "\n__menu {" })
+                {
+                    const size_t in = blk.find(list), at = in == std::string::npos ? in : blk.find("grp:t=\"ayumi_equipment.grp\"", in);
+                    if (at != std::string::npos)
+                        blk.insert(at, "grp:t=\"ayumi_base.grp\"\n  grp:t=\"weapon_katana.grp\"\n  ");
+                }
+            auto swap = [&](const char* list, const char* from, const char* to) {
+                const size_t at = blk.find(list), end = at == std::string::npos ? at : blk.find('}', at), line = at == std::string::npos ? at : blk.find(from, at);
+                if (line == std::string::npos || line > end)
+                    return 0;
+                blk.replace(line, std::strlen(from), to);
+                return 1;
+            };
+            return swap("__hero_cs_models {", "single:t=\"zero_cs.grp\"", "grp:t=\"ayumi_cs_base_char.grp\"") +
+                   swap("__hero_cs_models {", "grp:t=\"michelle_cs.grp\"", "grp:t=\"ayumi_cs_base_char.grp\"") +
+                   swap("__weapon_cs_models {", "grp:t=\"weapon_sword_zero.grp\"", "grp:t=\"weapon_katana_cs_weapon.grp\"");
+        }
+        // The game takes the dragon form off outside its level, unless it is the chosen one.
+        int KeepDragon(std::string& nut) { return ReplaceAll(nut, "if(hmodel == 5 && ", "if(hmodel == 5 && ::recomp_pick(0) != 4 && "); }
+        // Only the look: what the swords do is that of the ones she carries. Zero has his own.
+        const char* const kSwords =
+            "function recomp_sword(item)\r\n"
+            "{\r\n"
+            "  local n = ::recomp_pick(1);\r\n"
+            "  if (n < 1 || n > 9 || ::isOutbreakMode())\r\n"
+            "    return item;\r\n"
+            "  local name = [\"sword0\", \"sword1\", \"sword2\", \"sword3\", \"sword4\", \"sword5\", \"sword6\", \"sword7\", \"sword_vicar\"][n - 1];\r\n"
+            "  return (name in ::collectionItems) ? ::collectionItems[name] : item;\r\n"
+            "}\r\n\r\n";
+        int Swords(std::string& nut)
+        {
+            const std::string init = "function initWeaponFromItem(item, hmodel)";
+            size_t at = nut.find(init);
+            const size_t hero = at == std::string::npos ? at : nut.rfind("\nclass ", at);
+            at = at == std::string::npos ? at : nut.find('{', at);
+            const std::string again = "function reinitWeapons()";
+            size_t back = nut.find(again);
+            const size_t open = back == std::string::npos ? back : nut.find('{', back);
+            if (hero == std::string::npos || at == std::string::npos || open == std::string::npos || at > open)
+                return 0;
+            // The book's way in takes the same path, with who she is now.
+            nut.insert(open + 1, "\r\n    if (::slotEquipped[::equip_slot_weapon] in ::collectionItems)\r\n"
+                                 "      initWeaponFromItem(::collectionItems[::slotEquipped[::equip_slot_weapon]], ::get_hero_model_number());\r\n    return;");
+            nut.insert(at + 1, "\r\n    if (this == ::mainHero && !::is_multiplayer)\r\n    {\r\n      item = ::recomp_sword(item);\r\n"
+                               "      hmodel = ::get_hero_model_number();\r\n    }");
+            nut.insert(hero + 1, kSwords);
+            return 1;
+        }
+
         struct Change { const char* file; const char* what; std::function<int(std::string&)> apply; };
         const std::vector<Change>& Changes()
         {
             static const std::vector<Change> changes = {
                 { "lang\\xb2_specific_xbox360.csv", "messages in neutral words", NeutralWords },
                 { "scripts\\common\\hero.nut", "cheats for the hero", HeroCheats },
+                { "scripts\\common\\hero.nut", "the swords' look", Swords },
+                { "scripts\\common\\library.nut", "the outfit", Outfit },
+                { "scripts\\common\\library.nut", "Zero and Michelle in the story", OthersInStory },
+                { "scripts\\common\\characters.nut", "Zero's and Michelle's copies", Copies },
+                { "gamedata\\characters\\hero_clone_summer.blk", "Zero's copy", [](std::string& s) { return CopyOf(s, "summer", "zero"); } },
+                { "gamedata\\characters\\hero_clone_schoolgirl.blk", "Michelle's copy", [](std::string& s) { return CopyOf(s, "schoolgirl", "michelle"); } },
+                { "config\\preload_res.blk", "Ayumi for the story's scenes", SceneModels },
+                { "scripts\\levels\\common.nut", "the dragon form stays on", KeepDragon },
                 { "scripts\\common\\walker_classes.nut", "cheats for the enemies", OneHitCheat },
                 { "gui\\menu\\controls.blk", "a PlayStation pad's layout", PlayStationPad },
                 { "scripts\\gui\\menu\\mainmenu.nut", "picks the pad", PickPad },
@@ -303,6 +436,13 @@ namespace blades::data
         return false;
     }
 
+    // Zero and Michelle need a start with them chosen (SceneModels).
+    int Costume()
+    {
+        const int pick = options::Costume();
+        return pick >= 5 && !s_others ? 0 : pick;
+    }
+
     std::filesystem::path Opened(const std::filesystem::path& host, const std::filesystem::path& cache)
     {
         namespace fs = std::filesystem;
@@ -310,6 +450,7 @@ namespace blades::data
         if (host.filename() != "xb2.vromfs.bin")
             return host;
         s_gameDir = host.parent_path();
+        s_others = options::Costume() >= 5;
         std::ifstream in(host, std::ios::binary);
         std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         if (s_off || file.size() < 32 || std::memcmp(file.data(), "VRFSX360", 8))

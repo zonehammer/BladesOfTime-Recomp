@@ -51,6 +51,8 @@ The F1 menu over the running game, and the first fight:
 | **Button prompts** | A B X Y, PlayStation or keyboard / mouse in the game's own menus, tips and HUD; they follow what you are using, or you pick |
 | **Picture** | FXAA and SMAA, AMD FSR and CAS, NVIDIA NIS, 16x texture filtering, brightness, contrast, gamma, colour and screen filters |
 | **Controls** | Controllers with adjustable stick dead zones, vibration, and a controller test |
+| **Character and weapon editor** | Colour Ayumi's hair, skin, eyes and outfits, Zero, Michelle, every sword and every rifle; paint on them or put your own pictures on, in 3D, in the launcher |
+| **Outfits and swords** | Wear any of Ayumi's costumes, or play the story as Zero or Michelle, and give her swords the look of any others |
 | **Cheats** | God mode, one-hit kills, infinite rage, infinite ammo, infinite heal points and instant time rewind, all off unless you turn them on |
 | **Launcher and F1 menu** | In the game's own style; both work with a controller (Back + Start opens the F1 menu) |
 | **Saves** | Backed up when you start the game |

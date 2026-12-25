@@ -37,6 +37,7 @@
 #include <thread>
 #include <vector>
 #include "pad.h"   // needs the standard headers and NOMINMAX from above
+#include "customise.h"
 
 namespace fs = std::filesystem;
 
@@ -121,7 +122,7 @@ namespace
         kShaderCache, kVideoMode, kPopups, kSkipIntro, kAniso, kSaveBackups, kBrightness, kContrast, kGamma, kSaturation, kHdMap, kScreenFilter, kFilterStrength, kFov, kAimView, kCrosshair, kAsyncShaders, kShaderPreload, kLanguage, kVoices, kSplitScreen, kDeadLeft, kDeadRight,
         kStatus, kPlay, kSaves, kClearShaders, kKeyboard,
         kVsync, kCheckUpdates, kReportBug, kUpdateText, kPrompts,
-        kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kAddDlc, kCheatGod, kCheatGold, kCheatGod2, kCheatGauge2, kCheatBoost, kCheatBoost2, kCheatAmmo, kCheatEnergy, kCheatGauge, kCheatOneHit, kCheatTequila, kCheatBombs, kHelp, kTabFirst,   // the sections, in order
+        kMonitor, kPadTest, kAchievements, kSuit, kPlates, kSkin, kHandheld, kAddDlc, kCheatGod, kCheatGold, kCheatGod2, kCheatGauge2, kCheatBoost, kCheatBoost2, kCheatAmmo, kCheatEnergy, kCheatGauge, kCheatOneHit, kCheatTequila, kCheatBombs, kEditor, kOutfit, kSword, kOwnColours, kHelp, kTabFirst,   // the sections, in order
         kMenuOpenSaves = 500, kMenuBackup, kMenuImportZip, kMenuImportFolder, kMenuClearShaders, kMenuFreeSpace,
 
         kKeyFirst = 300,                       // one combo per keybinds action
@@ -591,6 +592,9 @@ namespace
         s_ini.Set("infinite_sp_p2", Checked(kCheatGauge2));
 #endif
 #if GAME_BLADES
+        s_ini.Set("own_colours", Checked(kOwnColours));
+        s_ini.Set("outfit", std::max(0, Selected(kOutfit)));
+        s_ini.Set("sword_look", std::max(0, Selected(kSword)));
         s_ini.Set("god_mode", Checked(kCheatGod));
         s_ini.Set("one_hit_kills", Checked(kCheatOneHit));
         s_ini.Set("infinite_rage", Checked(kCheatGauge));
@@ -991,6 +995,15 @@ namespace
         if (!problems.empty())
             text += std::wstring(text.empty() ? L"" : L"\n\n") + L"Not added:\n" + problems;
         MessageBoxW(s_window, text.c_str(), L"Blades of Time Launcher - DLC", added.empty() ? MB_ICONWARNING : MB_ICONINFORMATION);
+    }
+
+    void OpenEditor(int thing = 0)
+    {
+        blades::customise::Open(s_window, s_gameDir, s_hddDir, [] {
+            ShowSection(s_section);
+            InvalidateRect(s_window, nullptr, TRUE);
+            SetFocus(Item(kEditor));
+        }, thing);
     }
 
     void OpenSaves()
@@ -1546,6 +1559,15 @@ namespace
         Button(kClearShaders, L"Clean up", L"Choose", L"Free up disk space, or clear the shader cache.");
         Button(kAddDlc, L"DLC", L"Add", L"Installs your own downloadable content, from the package files on your console's drive.");
 
+        AddSection(L"Customise", L"Ayumi, her outfits and the weapons, as you like them.");
+        Button(kEditor, L"Characters and weapons", L"Open", L"Colour her hair, skin, eyes, outfits and weapons, paint on them, or put pictures of yours on.");
+        Check(kOwnColours, L"Use my colours", ini.Get("own_colours", 1) != 0, L"Off: everything has the game's own colours. What you made is kept. From the next start of the game.");
+        Combo(kOutfit, L"Outfit", { L"As chosen in the game", L"Base costume", L"Winter costume", L"Skyguard costume", L"Dragon form", L"Play as Zero", L"Play as Michelle" },
+              clampIni("outfit", 0, 0, 6), L"What she wears in the story, or who you play as. From the next checkpoint or level; Zero and Michelle from the next start of the game.");
+        Combo(kSword, L"Swords' look", { L"As the ones she carries", L"Katanas", L"Swords of Anger", L"Swords of the Shining Star", L"Swords of Emerald Light", L"Swords of Dragon Might",
+                                         L"Swords of Blood Ruby", L"Swords of the Golem Age", L"Swords of Swift Revenge", L"Chaos Swords of the Vicar" },
+              clampIni("sword_look", 0, 0, 9), L"How her swords look. What they can do stays that of the ones she carries.");
+
         AddSection(L"Display", L"Window, resolution, field of view and V-Sync.");
         FillMonitors(AddRow(Kind::List, kMonitor, L"Monitor", L"The screen the game opens on."), ini.GetString("monitor", ""));
         Check(kFullscreen, L"Fullscreen", ini.Get("fullscreen", 0) != 0, L"Fills the screen. F11 does the same in the game.");
@@ -1710,13 +1732,23 @@ namespace
         pad.testText = kPadText;
         pad.tabEnter = VK_RIGHT;
         pad.lit = [] { return blades::ui::s_lit; };
-        pad.tab = [] { return Item(kTabFirst + s_section); };
+        pad.tab = [] { return Item(blades::customise::IsOpen() ? int(blades::customise::kThing) : kTabFirst + s_section); };
         pad.section = [](int by) {
+            if (blades::customise::IsOpen())
+            {
+                blades::customise::Turn(float(by) * 0.3f, 0);
+                return;
+            }
             const int count = int(s_sections.size());
             ShowSection((s_section + by + count) % count);
             SetFocus(Item(kTabFirst + s_section));
         };
         pad.play = [] {
+            if (blades::customise::IsOpen())
+            {
+                PostMessageW(s_window, WM_COMMAND, blades::customise::kSave, 0);
+                return;
+            }
             if (IsWindowEnabled(Item(kPlay)))
                 PostMessageW(s_window, WM_COMMAND, kPlay, 0);
         };
@@ -1738,9 +1770,12 @@ namespace
         switch (msg)
         {
         case WM_COMMAND:
+            if (blades::customise::Command(LOWORD(wp)))
+                return 0;
             switch (LOWORD(wp))
             {
             case kPlay: Play(); return 0;
+            case kEditor: OpenEditor(); return 0;
             case kTabFirst ... kTabFirst + 15: ShowSection(LOWORD(wp) - kTabFirst); return 0;
             case kHandheld:
                 // Handheld PCs (Ryzen Z1 Extreme class): 720p + FSR, FXAA, 40 FPS, shaders built first.
@@ -1817,7 +1852,13 @@ namespace
             }
             return 0;
         }
+        case WM_MOUSEWHEEL:
+            if (blades::customise::IsOpen())
+                blades::customise::Wheel(GET_WHEEL_DELTA_WPARAM(wp), { GET_X_LPARAM(lp), GET_Y_LPARAM(lp) });
+            return 0;
         case WM_CLOSE:
+            if (blades::customise::IsOpen() && !blades::customise::MayLeave())
+                return 0;
             SaveSettings();   // keep changes even without playing
             DestroyWindow(hwnd);
             return 0;
@@ -1911,6 +1952,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
                     ShowSection(_wtoi(argv[i + 2]));
                 if (i + 3 < argc && size_t(_wtoi(argv[i + 3])) < s_sections[size_t(s_section)].rows.size())   // ... <chosen row>
                     blades::ui::Light(s_sections[size_t(s_section)].rows[size_t(_wtoi(argv[i + 3]))]);
+                if (i + 4 < argc)   // ... the editor, showing this thing
+                    OpenEditor(_wtoi(argv[i + 4]));
                 UpdateWindow(s_window);
                 MSG pending;
                 for (int n = 0; n < 50 && PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE); n++)

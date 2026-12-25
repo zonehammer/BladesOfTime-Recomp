@@ -1693,6 +1693,15 @@ PPC_FUNC(sub_8214D7E8)
         }
         ctx.r3.u64 = ' ';
     }
+    else if (ctx.r3.u32 == 0xE7F8 || ctx.r3.u32 == 0xE7F9)   // Customise: the outfit, the swords' look
+    {
+        static int s_was[2] = {};
+        const int which = int(ctx.r3.u32 - 0xE7F8), pick = which ? blades::options::SwordLook() : blades::data::Costume();
+        if (pick != s_was[which])
+            blades::Log("Customise: %s %d", which ? "swords' look" : "outfit", pick);
+        s_was[which] = pick;
+        ctx.r3.u64 = uint64_t('0' + pick);
+    }
     else if (ctx.r3.u32 > 0xE7F0 && ctx.r3.u32 <= 0xE7F6)
     {
         static const struct { const char* name; bool (*on)(); } kCheats[] = {

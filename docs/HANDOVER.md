@@ -16,6 +16,17 @@ recomp. Title ID 4B4E0838, Dagor engine, Squirrel scripts. Nothing is pushed unt
 | The game's fatal message | `blades_script.cpp`, sub_8227EAE8 | Written to the log |
 | Text, prompts, scripts | `blades_data.cpp`, `prompts.cpp` | `xb2.vromfs.bin` is changed in a copy made at start. Scripts talk to the runtime through private codes of `get_utf8_char` (sub_8214D7E8) |
 | Cheats | `blades_data.cpp` (HeroCheats, OneHitCheat) | Lines added to `hero.nut` and `walker_classes.nut` |
+| Physics | `blades_fps.cpp`, sub_82514AB0 | Followed fixed steps, so she moved at half the frame rate; now steps with each frame |
+| Outfit, swords' look | `blades_data.cpp` (Outfit, Swords, OthersInStory, Copies, SceneModels), `prompts.cpp` codes E7F8 and E7F9 | The game's own `set_hero_model_number`. A model that is not in `preload_res.blk` for that number stops the game |
+| Own colours | `launcher/customise.h`, `wardrobe.h`, `easel.h`, `gamefile.h`, `deflate.h`; `blades_custom.cpp`, `kernel/fs.cpp` | The launcher writes changed textures to `hdd/customise`; the runtime lays them over the texture pack as it is read |
+
+## The character and weapon editor
+
+- A changed texture must be a zlib stream of exactly the original's packed length, or the game rejects the pack.
+- Outfit numbers: 0 base, 2 winter, 4 Skyguard, 5 dragon, 6 Zero, 7 Michelle. 1 and 3 were switched off by the
+  developers and are not offered; their copy files (`hero_clone_summer`, `hero_clone_schoolgirl`) describe Zero's and
+  Michelle's time rewind copies instead.
+- As Zero or Michelle, story scenes still show Ayumi: they have no scene models of their own.
 
 ## Causes worth knowing for other recomps
 

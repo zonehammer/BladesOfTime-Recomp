@@ -25,6 +25,7 @@ namespace Gdiplus
     using std::min;
 }
 #endif
+#include <functional>
 #include <gdiplus.h>
 
 namespace blades::ui
@@ -371,7 +372,7 @@ namespace blades::ui
 
     inline std::unique_ptr<Canvas> s_page, s_wall;   // without / with the open section
     // The sections: a list down the left, the chosen one lit.
-    constexpr float kListW = 640, kListY = 398, kListPitch = 80;
+    constexpr float kListW = 640, kListY = 392, kListPitch = 70;
     // The help line: over the top of the panel (as the F1 menu).
     constexpr float kHelpX = 708, kHelpY = 326, kHelpW = 1182, kHelpH = 52;
     
@@ -436,6 +437,8 @@ namespace blades::ui
         std::vector<std::wstring> items;
         int value = 0, lo = 0, hi = 100;
         bool on = false;   // a tab: its section is the open one
+        long swatch = -1;  // a button for a colour: the colour
+        std::function<void()> changed;   // the value was changed here
         bool dragging = false;
     };
     inline RowData* Data(HWND h) { return reinterpret_cast<RowData*>(GetWindowLongPtrW(h, GWLP_USERDATA)); }
@@ -549,7 +552,14 @@ namespace blades::ui
         {
             const float bw = std::max(150.0f * k, Width(d.button, plain) + 60 * k), bh = 42 * k;
             c.Plate(vx + 40 * k, y - bh / 2, bw, bh, lit, enabled);
-            Text(c, { 28 }, vx + 40 * k + bw / 2, y, 0, !enabled ? kOff : lit ? kWhite : kBone, d.button, TA_CENTER);
+            if (d.swatch >= 0)
+            {
+                c.Rect(vx + 46 * k, y - bh / 2 + 6 * k, bw - 12 * k, bh - 12 * k, COLORREF(d.swatch));
+                Gdiplus::Pen pen(C(kBlack, 0.8f), std::max(1.0f, k));
+                c.g->DrawRectangle(&pen, vx + 46 * k, y - bh / 2 + 6 * k, bw - 12 * k, bh - 12 * k);
+            }
+            else
+                Text(c, { 28 }, vx + 40 * k + bw / 2, y, 0, !enabled ? kOff : lit ? kWhite : kBone, d.button, TA_CENTER);
             return;
         }
         const bool check = d.kind == Kind::Check;
@@ -644,6 +654,8 @@ namespace blades::ui
         InvalidateRect(h, nullptr, FALSE);
         if (d.kind == Kind::List)
             Chosen(h);
+        if (d.changed)
+            d.changed();
     }
     inline void Press(HWND h)
     {
@@ -659,6 +671,8 @@ namespace blades::ui
             {
                 d.value = pick - 1;
                 Chosen(h);
+                if (d.changed)
+                    d.changed();
             }
             InvalidateRect(h, nullptr, FALSE);
         }
@@ -693,6 +707,8 @@ namespace blades::ui
             const float w = float(K(kSliderW)), t = std::clamp((x - K(kSliderX)) / w, 0.0f, 1.0f);
             d->value = d->lo + int(std::lround(t * float(d->hi - d->lo)));
             InvalidateRect(h, nullptr, FALSE);
+            if (d->changed)
+                d->changed();
         };
         switch (msg)
         {
