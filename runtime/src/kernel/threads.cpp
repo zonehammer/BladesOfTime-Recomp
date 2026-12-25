@@ -1,4 +1,5 @@
 // Guest threads, PCR/TLS setup and thread-related imports.
+#include "../game.h"
 #include "threads.h"
 #include <cstdlib>
 #include <atomic>
@@ -417,12 +418,30 @@ namespace blades
                 lastFrames = frames;
                 continue;
             }
-            if (reports++ >= 3)
+            if (reports++ >= 3 && !always)
                 continue;
             Log(frames != lastFrames ? "Thread report (every %u s, %llu frames so far):"
                                      : "STALL: no frame presented in the last %u s (%llu so far). Thread states:", interval,
                 (unsigned long long)frames);
             lastFrames = frames;
+#if GAME_BLADES
+            // The engine's loading: pieces at work, and the queue of those to come.
+            Log("  Loading: %d at work; queue %08X, %d waiting", int(Ld32(0x82AC3C6C)), Ld32(0x82AC8520), int(Ld32(0x82AC8524)));
+            const uint32_t owner = Ld32(0x82AC81D8), busy = owner >= 0x10000 ? Ld32(owner) : 0,
+                           job = busy >= 0x10000 ? Ld32(busy + 64) : 0;
+            for (uint32_t at : { Ld32(0x82AC8520), owner, busy, busy >= 0x10000 ? Ld32(busy + 4) : 0, job, job >= 0x10000 ? Ld32(job) : 0 })
+                if (at >= 0x10000)
+                {
+                    std::string words;
+                    for (uint32_t i = 0; i < 96; i += 4)
+                    {
+                        char w[12];
+                        std::snprintf(w, sizeof(w), " %08X", Ld32(at + i));
+                        words += w;
+                    }
+                    Log("    [%08X]%s", at, words.c_str());
+                }
+#endif
             std::vector<std::shared_ptr<GuestThread>> threads;
             {
                 std::lock_guard lock(s_threadLock);
@@ -542,6 +561,45 @@ using namespace blades;
 // ---------------------------------------------------------------------------
 // Imports
 // ---------------------------------------------------------------------------
+
+// MmCreateKernelStack(size, r4): the stack of a fiber; answers its top. Freed ones are used
+// again for the same size (a level's streaming makes and frees them all the time).
+static std::mutex s_kernelStackLock;
+static std::vector<std::pair<uint32_t, uint32_t>> s_freeStacks;   // top, size
+GUEST_IMPORT(MmCreateKernelStack)
+{
+    uint32_t size = (Arg(ctx, 0) + 0xFFF) & ~0xFFFu;
+    if (size < 0x4000)
+        size = 0x4000;
+    {
+        std::lock_guard lock(s_kernelStackLock);
+        for (auto it = s_freeStacks.begin(); it != s_freeStacks.end(); ++it)
+            if (it->second == size)
+            {
+                const uint32_t top = it->first;
+                s_freeStacks.erase(it);
+                ctx.r3.u64 = top;
+                return;
+            }
+    }
+    const uint32_t bottom = SystemAlloc(size, 0x1000);
+    static std::atomic<int> s_made{ 0 };
+    if (s_made++ < 4)
+        Log("MmCreateKernelStack: %u KB at %08X", size >> 10, bottom);
+    ctx.r3.u64 = bottom ? bottom + size : 0;
+}
+
+// MmDeleteKernelStack(top, bottom)
+GUEST_IMPORT(MmDeleteKernelStack)
+{
+    const uint32_t top = Arg(ctx, 0), bottom = Arg(ctx, 1);
+    if (top > bottom && bottom)
+    {
+        std::lock_guard lock(s_kernelStackLock);
+        s_freeStacks.emplace_back(top, top - bottom);
+    }
+    ctx.r3.u64 = 0;
+}
 
 // ExCreateThread(handle*, stack_size, thread_id*, xapi_startup, start_address, start_context, creation_flags)
 GUEST_IMPORT(ExCreateThread)

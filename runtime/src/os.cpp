@@ -12,6 +12,8 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
+#include <sys/mman.h>
+#include <ucontext.h>
 #include <pthread.h>
 #include <signal.h>
 #include <fcntl.h>
@@ -686,4 +688,66 @@ namespace blades::os
         size_t slash = s.find_last_of("\\/");
         return slash == std::string::npos ? std::string() : s.substr(0, slash + 1);
     }
+
+#ifdef _WIN32
+    void* FiberSelf() { return IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiberEx(nullptr, FIBER_FLAG_FLOAT_SWITCH); }
+    void* FiberCreate(size_t stackBytes, void (*entry)(void*), void* arg)
+    {
+        struct Start { void (*entry)(void*); void* arg; };
+        return CreateFiberEx(64 << 10, stackBytes, FIBER_FLAG_FLOAT_SWITCH, [](void* p) {
+            const Start start = *static_cast<Start*>(p);
+            delete static_cast<Start*>(p);
+            start.entry(start.arg);
+        }, new Start{ entry, arg });
+    }
+    void FiberSwitch(void* to) { SwitchToFiber(to); }
+    void FiberDelete(void* fiber) { DeleteFiber(fiber); }
+#else
+    namespace
+    {
+        struct Fiber
+        {
+            ucontext_t context;
+            void* stack = nullptr;
+            size_t size = 0;
+            void (*entry)(void*) = nullptr;
+            void* arg = nullptr;
+        };
+        thread_local Fiber* t_fiber = nullptr;
+        void FiberMain() { t_fiber->entry(t_fiber->arg); }
+    }
+    void* FiberSelf()
+    {
+        if (!t_fiber)
+            t_fiber = new Fiber;
+        return t_fiber;
+    }
+    void* FiberCreate(size_t stackBytes, void (*entry)(void*), void* arg)
+    {
+        void* stack = mmap(nullptr, stackBytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+        if (stack == MAP_FAILED)
+            return nullptr;
+        Fiber* f = new Fiber;
+        getcontext(&f->context);
+        f->stack = f->context.uc_stack.ss_sp = stack;
+        f->size = f->context.uc_stack.ss_size = stackBytes;
+        f->context.uc_link = nullptr;
+        f->entry = entry;
+        f->arg = arg;
+        makecontext(&f->context, FiberMain, 0);
+        return f;
+    }
+    void FiberSwitch(void* to)
+    {
+        Fiber* from = t_fiber;
+        t_fiber = static_cast<Fiber*>(to);
+        swapcontext(&from->context, &t_fiber->context);
+    }
+    void FiberDelete(void* fiber)
+    {
+        Fiber* f = static_cast<Fiber*>(fiber);
+        munmap(f->stack, f->size);
+        delete f;
+    }
+#endif
 }

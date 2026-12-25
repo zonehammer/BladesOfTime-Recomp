@@ -1681,6 +1681,18 @@ PPC_FUNC(sub_8214D7E8)
         ctx.r3.u64 = blades::prompts::PlayStationWanted() ? '1' : '0';
         blades::Log("Prompts: the controls screen shows %s", ctx.r3.u32 == '1' ? "the PlayStation pad" : "the other pad");
     }
+    else if (ctx.r3.u32 >= 0xE800 && ctx.r3.u32 <= 0xE8FF)   // the scripts' messages (BLADES_SCRIPT_LOG)
+    {
+        static thread_local std::string s_line;
+        if (const char c = char(ctx.r3.u32 & 255))
+            s_line += c;
+        else
+        {
+            blades::Log("Script says: %s", s_line.c_str());
+            s_line.clear();
+        }
+        ctx.r3.u64 = ' ';
+    }
     else if (ctx.r3.u32 > 0xE7F0 && ctx.r3.u32 <= 0xE7F6)
     {
         static const struct { const char* name; bool (*on)(); } kCheats[] = {

@@ -18,7 +18,11 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
+#include <iterator>
 #include <mutex>
+#include <string>
+#include <unordered_map>
 
 namespace
 {
@@ -166,4 +170,117 @@ SCRIPT_HOOK(sub_823692A8, "create instance")
 SCRIPT_HOOK(sub_8236BCC0, "create native instance")
 SCRIPT_HOOK(sub_823686F0, "call")
 SCRIPT_HOOK(sub_823685C8, "push object")
+
+// The engine's own fatal error (a format and its values): it goes in our log before the game
+// stops, so a report says why.
+extern "C" void __imp__sub_8227EAE8(PPCContext& ctx, uint8_t* base);
+PPC_FUNC(sub_8227EAE8)
+{
+    const auto text = [&](uint32_t at) -> std::string {
+        std::string s;
+        if (at >= 0x10000)
+            for (; s.size() < 400 && base[at + s.size()]; )
+                s += char(base[at + s.size()]);
+        return s;
+    };
+    const uint32_t values[] = { ctx.r4.u32, ctx.r5.u32, ctx.r6.u32, ctx.r7.u32, ctx.r8.u32, ctx.r9.u32, ctx.r10.u32 };
+    const std::string format = text(ctx.r3.u32);
+    std::string out;
+    size_t v = 0;
+    for (size_t i = 0; i < format.size(); i++)
+    {
+        if (format[i] != '%' || i + 1 >= format.size())
+        {
+            out += format[i];
+            continue;
+        }
+        while (++i < format.size() && std::strchr("-+ #0123456789.lh", format[i])) {}
+        if (i >= format.size())
+            break;
+        if (format[i] == '%')
+            out += '%';
+        else if (v < std::size(values))
+        {
+            const uint32_t value = values[v++];
+            char number[24];
+            std::snprintf(number, sizeof(number), format[i] == 'd' ? "%d" : "0x%X", value);
+            out += format[i] == 's' ? text(value) : number;
+        }
+    }
+    blades::Log("The game stops itself: %s", out.c_str());
+    __imp__sub_8227EAE8(ctx, base);
+}
+
+// Fibers. The game loads the next part of a level a few milliseconds a frame, on a second call
+// stack of the game thread (the console's SwitchToFiber). Swapping the guest registers alone
+// does nothing to the host's calls: the load never began, and the game froze on a black screen
+// the next time it waited for one. Each guest fiber gets a host fiber.
+namespace
+{
+    uint32_t Word(uint8_t* base, uint32_t at) { return PPC_LOAD_U32(at); }
+    struct FiberStart { PPCContext* ctx; uint8_t* base; uint32_t fiber; };
+    std::mutex s_fiberLock;
+    std::unordered_map<uint32_t, void*> s_fibers;
+}
+
+void sub_8297F4C0(PPCContext& ctx, uint8_t* base);   // a fiber's first call (its parameter in r31)
+PPC_FUNC(sub_8297F430)   // SwitchToFiber(fiber)
+{
+    const uint32_t to = ctx.r3.u32, thread = PPC_LOAD_U32(ctx.r13.u32 + 256), from = PPC_LOAD_U32(thread + 356);
+    if (to == from)
+        return;
+    void* host = nullptr;
+    {
+        std::lock_guard lock(s_fiberLock);
+        s_fibers[from] = blades::os::FiberSelf();
+        auto it = s_fibers.find(to);
+        if (it != s_fibers.end())
+            host = it->second;
+        else
+        {
+            auto* start = new FiberStart{ &ctx, base, to };
+            host = blades::os::FiberCreate(16 << 20, [](void* p) {
+                const FiberStart s = *static_cast<FiberStart*>(p);
+                delete static_cast<FiberStart*>(p);
+                s.ctx->r1.u64 = Word(s.base, s.fiber + 52);
+                s.ctx->r31.u64 = Word(s.base, s.fiber + 292);
+                s.ctx->lr = 0;
+                sub_8297F4C0(*s.ctx, s.base);
+                blades::Log("Fibers: %08X came to its end", s.fiber);
+                for (;;)
+                    blades::os::SleepNs(1000000000ull);
+            }, start);
+            s_fibers[to] = host;
+            static bool s_said = false;
+            if (!s_said)
+                blades::Log("Fibers: level streaming runs on its own stack (%s)", host ? "ok" : "failed");
+            s_said = true;
+        }
+    }
+    if (!host)
+        return;
+    const PPCContext saved = ctx;
+    PPC_STORE_U32(thread + 356, to);
+    PPC_STORE_U32(thread + 208, PPC_LOAD_U32(to + 4));
+    PPC_STORE_U32(thread + 92, PPC_LOAD_U32(to + 8));
+    PPC_STORE_U32(thread + 96, PPC_LOAD_U32(to + 12));
+    blades::os::FiberSwitch(host);
+    ctx = saved;
+    ctx.fpscr.setcsr(ctx.fpscr.csr);
+}
+
+extern "C" void __imp__sub_8297F3D0(PPCContext& ctx, uint8_t* base);
+PPC_FUNC(sub_8297F3D0)   // DeleteFiber(fiber)
+{
+    {
+        std::lock_guard lock(s_fiberLock);
+        auto it = s_fibers.find(ctx.r3.u32);
+        if (it != s_fibers.end() && ctx.r3.u32 != PPC_LOAD_U32(PPC_LOAD_U32(ctx.r13.u32 + 256) + 356))
+        {
+            blades::os::FiberDelete(it->second);
+            s_fibers.erase(it);
+        }
+    }
+    __imp__sub_8297F3D0(ctx, base);
+}
 #endif

@@ -71,6 +71,13 @@ namespace blades::os
     // Time
     uint64_t MonotonicNs();
     void ShortSleep();   // about half a millisecond, or a yield where the system has no such timer
+
+    // Fibers: a second call stack on a thread, run only when switched to. FiberSelf makes the
+    // calling thread able to switch and gives its own; a fiber's entry must never return.
+    void* FiberSelf();
+    void* FiberCreate(size_t stackBytes, void (*entry)(void*), void* arg);
+    void FiberSwitch(void* to);
+    void FiberDelete(void* fiber);
     uint64_t SystemTimeFileTime();              // 100 ns units since 1601-01-01 UTC
 
     // Fatal-fault reporting (access violations etc. are translated to guest addresses).

@@ -176,13 +176,41 @@ namespace blades::data
             return changes;
         }
 
+        // BLADES_SCRIPT_LOG=1 (for developers): the scripts' own messages and what their update
+        // trips over go to our log, a character at a time through get_utf8_char (prompts.cpp).
+        int ScriptLog(std::string& nut)
+        {
+            int n = ReplaceAll(nut, "::dagor.debug(", "::recomp_log(") + ReplaceAll(nut, "dagor.debug(", "::recomp_log(");
+            n += ReplaceAll(nut, "  ::updateScreenFXZone(dt);\r\n  ::statistics.update(dt);\r\n  cutscene.update(dt);",
+                "  try { ::updateScreenFXZone(dt); } catch (e) { ::recomp_log(\"ERROR screen: \" + e); throw e; }\r\n"
+                "  try { ::statistics.update(dt); } catch (e) { ::recomp_log(\"ERROR statistics: \" + e); throw e; }\r\n"
+                "  try { cutscene.update(dt); } catch (e) { ::recomp_log(\"ERROR cutscene: \" + e); throw e; }");
+            if (n)
+                nut.insert(0,
+                    "function recomp_log(s)\r\n{\r\n  if (!(\"get_utf8_char\" in getroottable()))\r\n    return;\r\n"
+                    "  s = \"\" + s;\r\n  foreach (c in s)\r\n    ::get_utf8_char(0xE800 + (c & 255));\r\n  ::get_utf8_char(0xE800);\r\n}\r\n");
+            return n;
+        }
+
         bool Patch(std::vector<uint8_t>& raw)
         {
             const uint32_t names = Get32(&raw[0]), count = Get32(&raw[4]), files = Get32(&raw[8]);
             if (uint64_t(names) + uint64_t(count) * 4 > raw.size() || uint64_t(files) + uint64_t(count) * 8 > raw.size())
                 return false;
             int done = 0;
-            for (auto& change : Changes())
+            std::vector<Change> changes = Changes();
+            std::vector<std::string> scripts;
+            if (std::getenv("BLADES_SCRIPT_LOG"))
+            {
+                for (uint32_t i = 0; i < count; i++)
+                    if (const uint32_t name = Get32(&raw[names + i * 4]); name < raw.size())
+                        if (std::string s(reinterpret_cast<const char*>(&raw[name])); s.size() > 4 && !s.compare(s.size() - 4, 4, ".nut") &&
+                            (s.find("\\levels\\") != std::string::npos || s == "scripts\\common\\cutscenes.nut"))
+                            scripts.push_back(std::move(s));
+                for (auto& s : scripts)
+                    changes.push_back({ s.c_str(), nullptr, ScriptLog });
+            }
+            for (auto& change : changes)
             {
                 bool found = false;
                 for (uint32_t i = 0; i < count && !found; i++)
@@ -197,7 +225,8 @@ namespace blades::data
                         return false;
                     std::string body(reinterpret_cast<const char*>(&raw[at]), size);
                     const int n = change.apply(body);
-                    Log("Data: %s: %s (%d)", change.file, change.what, n);
+                    if (change.what)
+                        Log("Data: %s: %s (%d)", change.file, change.what, n);
                     if (!n)
                         continue;
                     Put32(entry, uint32_t((raw.size() + 15) & ~size_t(15)));
