@@ -2669,8 +2669,8 @@ namespace
                 // The game's name at the left, the version and the close cross at the right.
                 Carved(dl, em * 0.92f, ImVec2(wp.x + em * 1.1f, titleY - em * 0.52f), kTitleGold, "Blades of Time", em * 13.0f);
                 Lettered(dl, em * 0.80f, ImVec2(wp.x + em * 1.1f, titleY + em * 0.58f), kSilver, "Recompiled for PC");
-                const float vs = em * 0.82f, close = em * 1.6f, vw = Lettered(nullptr, vs, wp, 0, BLADES_VERSION);
-                Lettered(dl, vs, ImVec2(we.x - close - em * 1.1f - vw, titleY), kSilver, BLADES_VERSION);
+                const float vs = em * 0.82f, close = em * 1.6f, vw = Lettered(nullptr, vs, wp, 0, BLADES_VERSION_SHOWN);
+                Lettered(dl, vs, ImVec2(we.x - close - em * 1.1f - vw, titleY), kSilver, BLADES_VERSION_SHOWN);
                 const ImVec2 cl(we.x - close - em * 0.6f, titleY - close * 0.5f);
                 ImGui::SetCursorScreenPos(cl);
                 ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);

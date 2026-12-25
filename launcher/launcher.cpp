@@ -494,7 +494,7 @@ namespace
         for (const char* name : { "launcher_banner.png", "launcher_banner.jpg", "launcher_banner.jpeg" })
             if (!art && fs::exists(s_dir / name))
                 art = DecodeBanner(ReadAll(s_dir / name), blades::ui::K(blades::ui::kArtW), blades::ui::K(blades::ui::kArtH));
-        blades::ui::PaintPage(art, std::wstring(BLADES_VERSION, BLADES_VERSION + std::strlen(BLADES_VERSION)));
+        blades::ui::PaintPage(art, std::wstring(BLADES_VERSION_SHOWN, BLADES_VERSION_SHOWN + std::strlen(BLADES_VERSION_SHOWN)));
         if (art)
             DeleteObject(art);
     }
@@ -1888,7 +1888,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
     AdjustWindowRect(&rc, style, FALSE);
     int w = rc.right - rc.left, h = rc.bottom - rc.top;
-    std::wstring title = L"Blades of Time Recompiled " + std::wstring(BLADES_VERSION, BLADES_VERSION + std::strlen(BLADES_VERSION));
+    std::wstring title = L"Blades of Time Recompiled " + std::wstring(BLADES_VERSION_SHOWN, BLADES_VERSION_SHOWN + std::strlen(BLADES_VERSION_SHOWN));
     s_window = CreateWindowExW(0, wc.lpszClassName, title.c_str(), style,
                                (GetSystemMetrics(SM_CXSCREEN) - w) / 2, (GetSystemMetrics(SM_CYSCREEN) - h) / 2, w, h,
                                nullptr, nullptr, instance, nullptr);

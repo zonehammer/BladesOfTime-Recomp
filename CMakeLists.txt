@@ -37,7 +37,7 @@ if(BLADES_COMMIT)
 endif()
 # A generated header (only the files that show the version include it, so a new
 # commit doesn't rebuild everything).
-file(WRITE ${CMAKE_BINARY_DIR}/blades_version.h.tmp "#pragma once\n#define BLADES_VERSION \"${BLADES_VERSION_STRING}\"\n")
+file(WRITE ${CMAKE_BINARY_DIR}/blades_version.h.tmp "#pragma once\n#define BLADES_VERSION \"${BLADES_VERSION_STRING}\"\n#define BLADES_VERSION_SHOWN \"${BLADES_VERSION}\"\n")
 configure_file(${CMAKE_BINARY_DIR}/blades_version.h.tmp ${CMAKE_BINARY_DIR}/generated_include/blades_version.h COPYONLY)
 set(BLADES_VERSION_INCLUDE ${CMAKE_BINARY_DIR}/generated_include)
 # The same version as numbers, for the exes' version-info block (launcher/versioninfo.rc).

@@ -4,8 +4,8 @@
 // since the last one (82A0B54C, seconds) and moves the world by that. The game then holds its
 // world back to 30 a second itself: sub_821C8AC8(limiter) adds the time up (+4) and skips the
 // update and the picture until 1/30 s (+8) has gone by. +8 comes from "vsync30fps" in the
-// game's settings, and is 0 with that off, which lets every frame through: that is what is
-// used here, so the frame rate follows our own pacing (one picture for each guest vblank).
+// game's settings. The frame's own time is put there instead, which lets every frame through,
+// so the frame rate follows our own pacing (one picture for each guest vblank).
 #include "game.h"
 
 #if GAME_BLADES
@@ -38,6 +38,19 @@ namespace
     }
 }
 
+namespace
+{
+    void StoreFloat(uint8_t* base, uint32_t address, float v)
+    {
+        uint32_t bits;
+        std::memcpy(&bits, &v, sizeof(bits));
+        PPC_STORE_U32(address, bits);
+    }
+
+    thread_local int s_physics = 0;   // inside the frame's update: 1 + the calls so far
+    const bool s_oldPhysics = std::getenv("BLADES_OLD_PHYSICS") != nullptr;   // the game's 0.02 s steps
+}
+
 namespace blades::options
 {
     double GameSpeed()
@@ -68,6 +81,44 @@ PPC_FUNC(sub_823F5EB0)
     __imp__sub_823F5EB0(ctx, base);
 }
 
+// The physics (ODE), which carries the hero and the enemies: step(seconds). The game steps it
+// by its own 1/30 s a frame, or by 0.02 s with no frame limit. That is 50 steps a second at any
+// frame rate, so at 120 FPS everyone moved on two frames in five while the camera moved on all
+// of them: a blurred, doubled hero. Here it moves by the frame's own time, once a frame.
+extern "C" void __imp__sub_82514AB0(PPCContext& ctx, uint8_t* base);
+PPC_FUNC(sub_82514AB0)
+{
+    constexpr uint32_t kTimeScale = 0x82AC3B44, kLargestStep = 0x82AC720C;   // slow motion; the engine's own limit
+    // The settling steps of sub_821D0AA0 stay as they are.
+    if (s_physics == 0 || uint32_t(ctx.lr) < 0x821C8AC8 || uint32_t(ctx.lr) >= 0x821C90AC)
+    {
+        __imp__sub_82514AB0(ctx, base);
+        return;
+    }
+    if (s_physics++ != 1)
+        return;   // the rest of the padding above
+    const float seconds = LoadFloat(base, kStep) * LoadFloat(base, kTimeScale);
+    static bool logged = false;
+    if (!logged)
+    {
+        logged = true;
+        blades::Log("Physics: moves by each frame's time (now %.2f ms, the engine's largest step %.2f ms)", seconds * 1000, LoadFloat(base, kLargestStep) * 1000);
+    }
+    if (!(seconds > 0.0f))
+        return;
+    // Longer frames in equal steps the engine takes whole (10 ms): what it can't finish it would
+    // keep for the next frame, which is uneven again.
+    const float own = LoadFloat(base, kLargestStep), largest = own > 0.001f && own < 0.0334f ? own * 0.999f : 0.0334f;
+    const int steps = std::max(1, int(std::ceil(seconds / largest)));
+    const PPCContext call = ctx;
+    for (int i = 0; i < steps; ++i)
+    {
+        ctx = call;
+        ctx.f1.f64 = seconds / steps;
+        __imp__sub_82514AB0(ctx, base);
+    }
+}
+
 PPC_FUNC(sub_821C8AC8)
 {
     static const bool original = std::getenv("BLADES_NO_FPS_UNLOCK") != nullptr;
@@ -79,9 +130,32 @@ PPC_FUNC(sub_821C8AC8)
         blades::Log("Frame rate: the game's own limit is %.4f s a frame%s", LoadFloat(base, limiter + 8),
                     original ? " (kept, BLADES_NO_FPS_UNLOCK)" : ", lifted; the world moves by real time");
     }
-    if (!original)
-        PPC_STORE_U32(limiter + 8, 0);
-    __imp__sub_821C8AC8(ctx, base);
+    if (original)
+    {
+        __imp__sub_821C8AC8(ctx, base);
+    }
+    else
+    {
+        // Its frame time as its limit: every frame goes through, and moves by its own time.
+        // (limiter + 0) is the time saved up for the physics: enough that it is always called.
+        // The engine's main loop also waits until half of this has gone by (microseconds, 1/60 s
+        // as the game sets it), which held every rate above 120 FPS at 120.
+        constexpr uint32_t kShortestFrame = 0x82AC4C40;
+        const uint32_t shortest = PPC_LOAD_U32(kShortestFrame);
+        if (shortest > 2000 && shortest < 100000)
+        {
+            blades::Log("Frame rate: the engine's own wait of %.2f ms a frame lifted", shortest / 2000.0);
+            PPC_STORE_U32(kShortestFrame, 2000);
+        }
+        PPC_STORE_U32(limiter + 8, PPC_LOAD_U32(kStep));
+        StoreFloat(base, limiter + 4, 0.0f);
+        StoreFloat(base, limiter, 0.01f);
+        s_physics = s_oldPhysics ? 0 : 1;
+        if (s_oldPhysics)
+            PPC_STORE_U32(limiter + 8, 0);
+        __imp__sub_821C8AC8(ctx, base);
+        s_physics = 0;
+    }
 
     // How much time the world moved, against the clock (the Performance lines).
     static uint64_t last = 0;   // game thread only
@@ -132,6 +206,26 @@ PPC_FUNC(sub_82145FD8)
     PPC_STORE_U32(out, bits);
 }
 
+
+// BLADES_MOVE_TRACE=1: where the camera and the one it follows are, every frame.
+static void TraceMove(PPCContext& ctx, uint8_t* base, uint32_t camera, double step)
+{
+    const uint32_t owner = PPC_LOAD_U32(camera + 4);
+    if (!owner)
+        return;
+    ctx.r1.u32 -= 512;
+    const uint32_t out = ctx.r1.u32 + 256;
+    ctx.r3.u64 = owner;
+    PPC_CALL_INDIRECT_FUNC(PPC_LOAD_U32(PPC_LOAD_U32(owner) + 140));
+    const uint32_t body = ctx.r3.u32;
+    ctx.r4.u64 = body;
+    ctx.r3.u64 = out;
+    ctx.r5.u64 = 0;
+    PPC_CALL_INDIRECT_FUNC(PPC_LOAD_U32(PPC_LOAD_U32(body) + 4));
+    blades::Log("Move: %.2f ms hero %.4f %.4f %.4f camera %.4f %.4f %.4f", step * 1000, LoadFloat(base, out), LoadFloat(base, out + 4), LoadFloat(base, out + 8),
+                LoadFloat(base, camera + 8), LoadFloat(base, camera + 12), LoadFloat(base, camera + 16));
+}
+
 // The camera's update(seconds). The mouse's angle goes straight into its turn and tilt first,
 // through the game's own setAngles (sub_82142B90), which keeps its limits: one mouse count is
 // always the same angle. BLADES_MOUSE_TRACE=1 logs the camera while the mouse moves.
@@ -168,7 +262,12 @@ PPC_FUNC(sub_82143350)
         }
         s_traceLeft = 20;
     }
+    const double step = ctx.f1.f64;
+    PPCContext after = ctx;
     __imp__sub_82143350(ctx, base);
+    static const bool moves = std::getenv("BLADES_MOVE_TRACE") != nullptr;
+    if (moves)
+        TraceMove(after, base, camera, step);
     if (trace && s_traceLeft > 0)
     {
         s_traceLeft--;
