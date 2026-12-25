@@ -23,18 +23,18 @@
 
 namespace blades::theme
 {
-    constexpr COLORREF kBg = RGB(18, 15, 11);   // the menus' dark, warm glass
-    constexpr COLORREF kPanel = RGB(30, 27, 22);   // a section's panel
-    constexpr COLORREF kEdge = RGB(112, 118, 124);   // borders, slider track: silver
-    constexpr COLORREF kHover = RGB(20, 68, 98);
-    constexpr COLORREF kText = RGB(236, 236, 230);   // bone white
-    constexpr COLORREF kDim = RGB(178, 184, 188);
-    constexpr COLORREF kDisabled = RGB(104, 110, 112);
-    constexpr COLORREF kLava = RGB(60, 146, 188);   // the title plate's blue (the accent)
-    constexpr COLORREF kLavaHot = RGB(168, 214, 232);   // ice blue, highlights
-    constexpr COLORREF kLavaDeep = RGB(12, 52, 80);   // the plate's shade
+    constexpr COLORREF kBg = RGB(14, 13, 14);   // the menus' dark glass
+    constexpr COLORREF kPanel = RGB(26, 22, 21);   // a section's panel
+    constexpr COLORREF kEdge = RGB(140, 110, 70);   // borders, slider track: gold
+    constexpr COLORREF kHover = RGB(92, 34, 24);
+    constexpr COLORREF kText = RGB(238, 222, 192);   // pale gold
+    constexpr COLORREF kDim = RGB(198, 180, 148);
+    constexpr COLORREF kDisabled = RGB(120, 110, 96);
+    constexpr COLORREF kLava = RGB(158, 58, 32);   // red (the accent)
+    constexpr COLORREF kLavaHot = RGB(240, 200, 130);   // gold, highlights
+    constexpr COLORREF kLavaDeep = RGB(70, 24, 18);   // the red's shade
     constexpr COLORREF kOnLava = RGB(255, 255, 255);   // text and ticks on the accent colour
-    constexpr COLORREF kOnPrimary = RGB(255, 255, 255);  // text on the blue Play button
+    constexpr COLORREF kOnPrimary = RGB(255, 255, 255);   // text on the red Play button
 
     inline HBRUSH Brush(COLORREF c)
     {

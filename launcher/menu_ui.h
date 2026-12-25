@@ -1,8 +1,7 @@
 // The launcher's window, in the same style as the F1 menu in the game (xenia_bridge.cpp,
-// DrawSettings), after Blades of Time's own Options screen: a band of brushed
-// silver with the open section's name on a blue plate between two gems, the sections down the
-// left, the options in a dark see-through panel with a knot at each corner, over the project's
-// picture.
+// DrawSettings), after Blades of Time's own menus: the open section's name in
+// large gold letters over a fine line, the sections down the left with the game's gold spear
+// beside the chosen one, the options in a dark see-through panel, over the project's picture.
 // Positions are in units of a 1920 x 1080 page; K() scales them to the window.
 //
 // Every option is one child control of the class below, so Tab, the arrow keys and
@@ -33,10 +32,10 @@ namespace blades::ui
     enum class Kind { Tab, List, Check, Slider, Button, Foot, Play, Help, Note };
 
     constexpr wchar_t kClass[] = L"BLADESRow";
-    // The colours of the game's menus, as the F1 menu's: dark glass, silver and the title plate's blue.
-    constexpr COLORREF kBlack = RGB(8, 7, 6), kCoal = RGB(22, 19, 15), kSilver = RGB(196, 204, 210), kSilverDim = RGB(112, 118, 124),
-                       kBone = RGB(236, 236, 230), kOff = RGB(112, 114, 114), kWhite = RGB(255, 255, 255), kIce = RGB(168, 214, 232),
-                       kGlow = RGB(150, 172, 170), kKnot = RGB(150, 154, 152);
+    // The colours of the game's menus, as the F1 menu's: dark glass, pale gold and dark red.
+    constexpr COLORREF kBlack = RGB(8, 7, 7), kCoal = RGB(20, 17, 17), kSilver = RGB(198, 180, 148), kSilverDim = RGB(120, 98, 68),
+                       kBone = RGB(238, 222, 192), kOff = RGB(120, 110, 96), kWhite = RGB(255, 255, 255), kIce = RGB(240, 200, 130),
+                       kGold = RGB(200, 156, 92), kTitleGold = RGB(244, 218, 164), kGlow = RGB(74, 22, 14);
     constexpr float kPi = 3.14159265f;
 
     inline float s_k = 0.5625f;   // pixels per unit of the 1920 x 1080 layout
@@ -161,38 +160,28 @@ namespace blades::ui
             Gdiplus::LinearGradientBrush brush(Gdiplus::PointF(x - 0.5f, 0), Gdiplus::PointF(x + w_ + 0.5f, 0), C(c0, a0), C(c1, a1));
             g->FillRectangle(&brush, x, y, w_, h_);
         }
-        // Behind the chosen item: a pale band that dies away at both ends, a fine line on each edge.
+        // Behind the chosen item: a dark red strip that dies away at its left, a gold line above
+        // and below it.
         void Lit(float x, float y, float w_, float h_, float a = 1)
         {
-            const float in = w_ * 0.2f, t = std::max(1.0f, 2 * s_k);
+            const float in = w_ * 0.45f, t = std::max(1.0f, std::floor(2 * s_k));
+            y = std::floor(y), h_ = std::floor(h_);
             auto band = [&](float y0, float tall, COLORREF c, float strong) {
                 Fade(x, y0, in, tall, c, 0, c, strong);
-                Rect(x + in, y0, w_ - in * 2, tall, c, strong);
-                Fade(x + w_ - in, y0, in, tall, c, strong, c, 0);
+                Rect(x + in, y0, w_ - in, tall, c, strong);
             };
-            band(y, h_, kGlow, 0.27f * a);
-            band(y, t, kIce, 0.62f * a);
-            band(y + h_ - t, t, kIce, 0.62f * a);
+            band(y, h_, kGlow, 0.82f * a);
+            band(y, t, kGold, 0.95f * a);
+            band(y + h_ - t, t, kGold, 0.95f * a);
         }
-        // A knot of three loops, one line going over and under itself.
-        void Knot(float x, float y, float r, float turn, COLORREF col = kKnot)
+        // A small gold diamond, at the ends of lines and bars.
+        void Knot(float x, float y, float r, COLORREF col = kGold)
         {
-            constexpr int n = 60;
-            Gdiplus::PointF p[n];
-            const float k = r / 2.9f, ct = std::cos(turn), st = std::sin(turn);
-            for (int i = 0; i < n; i++)
+            for (int pass = 0; pass < 2; pass++)
             {
-                const float t = i * 2 * kPi / n, px = (std::sin(t) + 2 * std::sin(2 * t)) * k, py = (std::cos(t) - 2 * std::cos(2 * t)) * k;
-                p[i] = Gdiplus::PointF(x + px * ct - py * st, y + px * st + py * ct);
-            }
-            const float w_ = std::max(1.0f, r * 0.17f);
-            Gdiplus::Pen dark(C(kBlack), w_ * 2.4f), light(C(col), w_);
-            g->DrawPolygon(&dark, p, n);
-            g->DrawPolygon(&light, p, n);
-            for (int cross = 0; cross < 3; cross++)   // the strands that pass over
-            {
-                g->DrawLines(&dark, p + 1 + cross * 20, 9);
-                g->DrawLines(&light, p + cross * 20, 11);
+                const float s = pass ? r * 0.68f : r;
+                const Gdiplus::PointF p[4] = { { x - s, y }, { x, y - s }, { x + s, y }, { x, y + s } };
+                Fill(p, 4, pass ? col : kBlack);
             }
         }
         // A curved blade: thick in its middle, a point at each end.
@@ -218,127 +207,73 @@ namespace blades::ui
                 g->FillPolygon(&brush, p, (n + 1) * 2, Gdiplus::FillModeWinding);
             }
         }
-        // The horned knot beside a gem, reaching out in direction dir.
-        void Horns(float x, float y, float r, float dir)
+        // The game's gold spear, its point in direction dir: a long point, a short tail and two
+        // curved blades round a ring. r: half its height.
+        void Spear(float x, float y, float r, float dir)
         {
             auto at = [&](float ax, float ay) { return Gdiplus::PointF(x + dir * ax * r, y + ay * r); };
-            const COLORREF dark = RGB(22, 25, 30), light = RGB(120, 128, 136), light2 = RGB(168, 176, 184);
-            Blade(at(0.8f, -0.35f), at(2.0f, -1.25f), at(3.2f, 0.9f), at(5.4f, 0.50f), r * 0.62f, dark, light);
-            Blade(at(0.8f, 0.45f), at(2.0f, 1.25f), at(3.0f, -1.0f), at(4.5f, -0.25f), r * 0.58f, dark, light2);
-            Blade(at(1.6f, -0.75f), at(2.8f, -0.95f), at(3.7f, -0.1f), at(3.9f, 0.85f), r * 0.50f, dark, light);
-            Blade(at(1.5f, 0.80f), at(2.4f, 0.85f), at(3.1f, 0.0f), at(3.6f, -0.95f), r * 0.46f, dark, light2);
-        }
-        // A blue stone in a silver ring.
-        void Gem(float x, float y, float r)
-        {
-            Disc(x, y + r * 0.1f, r * 1.10f, kBlack, 0.6f);
-            Disc(x, y, r * 1.04f, RGB(26, 28, 32));
-            for (int i = 0; i < 40; i++)   // the ring, lit from above
+            const COLORREF dark = RGB(40, 18, 8), mid = RGB(196, 138, 66), light = RGB(250, 220, 150);
+            for (int pass = 0; pass < 3; pass++)
             {
-                const int v = int(74 + 166 * (0.5f - 0.5f * std::sin((i + 0.5f) * kPi / 20)));
-                Arc(x, y, r * 0.86f, r * 0.24f, RGB(v, v + 3, v + 6), 1, i / 20.0f, (i + 1.2f) / 20.0f);
+                const COLORREF col = pass == 0 ? dark : pass == 1 ? mid : light;
+                const float fat = pass == 0 ? 0.34f : pass == 1 ? 0.24f : 0.10f, out = pass == 0 ? 0.12f : pass == 2 ? -0.25f : 0.0f;
+                const Gdiplus::PointF point[3] = { at(0.1f, -fat), at(4.6f + out * 2, 0), at(0.1f, fat) }, tail[3] = { at(-0.1f, -fat), at(-2.0f - out, 0), at(-0.1f, fat) };
+                Fill(point, 3, col);
+                Fill(tail, 3, col);
             }
-            for (int i = 0; i < 12; i++)   // the stone, lighter towards its lower right
-            {
-                const float t = i / 11.0f;
-                Disc(x + r * 0.16f * t, y + r * 0.18f * t, r * 0.74f * (1 - 0.72f * t), RGB(int(8 + 26 * t), int(28 + 66 * t), int(40 + 72 * t)));
-            }
-            Blade({ x - r * 0.52f, y - r * 0.02f }, { x - r * 0.45f, y - r * 0.55f }, { x + r * 0.05f, y - r * 0.62f }, { x + r * 0.34f, y - r * 0.42f },
-                  r * 0.20f, RGB(170, 214, 226), RGB(220, 244, 250), 0.4f);
+            for (float up : { -1.0f, 1.0f })
+                Blade(at(-1.05f, up * 0.55f), at(-0.65f, up * 1.05f), at(0.45f, up * 1.35f), at(0.95f, up * 0.42f), r * 0.42f, dark, mid);
+            Disc(x, y, r * 0.52f, dark);
+            Arc(x, y, r * 0.44f, std::max(1.0f, r * 0.16f), light);
+            Disc(x, y, r * 0.16f, mid);
         }
-        // Repeatable noise, 0 to 1.
-        static float Noise(int n)
-        {
-            uint32_t v = uint32_t(n) * 0x9E3779B1u;
-            v = (v ^ (v >> 15)) * 0x85EBCA6Bu;
-            return float((v ^ (v >> 13)) & 0xFFFF) / 65535.0f;
-        }
-        // The band across the top: light on silver, a frieze of knots, brushed silver, a blue
-        // edge. Returns where the middle of a title goes.
+        // The head of the page: darker glass, a fine gold line under it. Returns where the middle
+        // of a title goes.
         float Band(float h_)
         {
-            const float W = float(w), u = std::max(1.0f, std::floor(2 * s_k)), a = std::floor(h_ * 0.30f), b = std::floor(h_ * 0.48f), e = std::floor(h_ - u * 3);
-            Shade(0, 0, W, a, RGB(246, 250, 252), 1, RGB(150, 166, 180), 1);
-            Fade(0, 0, W * 0.09f, a, RGB(74, 92, 110), 0.75f, RGB(74, 92, 110), 0);
-            Fade(W * 0.78f, 0, W * 0.22f, a, RGB(74, 92, 110), 0, RGB(74, 92, 110), 0.75f);
-            Rect(0, a, W, b - a, RGB(30, 35, 42));
-            const float mid = (a + b) * 0.5f, half = (b - a) * 0.30f, cell = half * 2.6f, line = std::max(1.0f, half * 0.42f);
-            {
-                Gdiplus::Pen over(C(RGB(150, 160, 170)), line), under(C(RGB(104, 114, 124)), line);
-                for (float x = 0; x < W + cell; x += cell)
-                {
-                    g->DrawBezier(&over, x, mid - half, x + cell * 0.6f, mid - half, x + cell * 0.4f, mid + half, x + cell, mid + half);
-                    g->DrawBezier(&under, x, mid + half, x + cell * 0.5f, mid + half, x + cell * 0.2f, mid, x + cell * 0.36f, mid - half * 0.1f);
-                }
-            }
-            for (float y : { a, b })
-                Rect(0, y - u, W, u * 2, RGB(62, 96, 122));
-            Shade(0, b + u, W, e - b - u, RGB(196, 202, 206), 1, RGB(138, 144, 150), 1);
-            for (int i = 0; i < 60; i++)
-            {
-                const float len = W * (0.10f + 0.35f * Noise(i * 4 + 2));
-                Rect((Noise(i * 4) * 1.3f - 0.3f) * W, std::floor(b + u + Noise(i * 4 + 1) * (e - b - u * 2)), len, 1, i & 1 ? kWhite : RGB(30, 36, 44), 0.12f);
-            }
-            Rect(0, e, W, u, RGB(40, 86, 116));
-            Rect(0, e + u, W, u, RGB(226, 240, 246));
-            Rect(0, e + u * 2, W, h_ - e - u * 2, RGB(18, 32, 44));
-            Shade(0, h_, W, 26 * s_k, kBlack, 0.6f, kBlack, 0);
-            return (b + e) * 0.5f;
+            const float W = float(w), u = std::max(1.0f, std::floor(2 * s_k));
+            Shade(0, 0, W, h_, kBlack, 0.80f, kBlack, 0.55f);
+            Rect(0, std::floor(h_) - u, W, u, kGold, 0.60f);
+            return h_ * 0.5f;
         }
-        // The blue plate on the band, between its gems.
+        // Either side of a title: the spear, pointing away from it.
         void TitlePlate(float x, float y, float halfW, float half)
         {
-            const float u = std::max(1.0f, 2 * s_k);
             for (float side : { -1.0f, 1.0f })
-                Horns(x + side * halfW, y, half * 1.18f, side);
-            Shade(x - halfW, y - half, halfW * 2, half, RGB(10, 52, 82), 1, RGB(20, 84, 122), 1);
-            Shade(x - halfW, y, halfW * 2, half, RGB(20, 84, 122), 1, RGB(12, 62, 94), 1);
-            for (int i = 0; i < 500; i++)   // cloth-like grain
-                Rect(x - halfW + Noise(i * 3 + 9000) * halfW * 1.98f, y - half + Noise(i * 3 + 9001) * (half * 2 - 2), 1 + 3 * Noise(i * 3 + 9002), 1.5f,
-                     i & 1 ? RGB(96, 176, 214) : RGB(0, 14, 28), i & 1 ? 0.16f : 0.25f);
-            Rect(x - halfW, y - half, halfW * 2, u, RGB(8, 24, 38));
-            Rect(x - halfW, y + half - u, halfW * 2, u, RGB(150, 204, 226));
-            for (float side : { -1.0f, 1.0f })
-                Gem(x + side * halfW, y, half * 1.18f);
+                Spear(x + side * halfW, y, half * 0.62f, side);
         }
-        // A button: a blue plate in a silver edge, lighter when chosen.
+        // A button: dark red in a gold edge, brighter when chosen.
         void Plate(float x, float y, float w_, float h_, bool hot, bool enabled = true)
         {
             const float a = enabled ? 1.0f : 0.45f;
             hot = hot && enabled;
-            const COLORREF edge = hot ? RGB(30, 116, 160) : RGB(12, 44, 66), core = hot ? RGB(56, 152, 194) : RGB(20, 68, 98);
+            const COLORREF edge = hot ? RGB(112, 34, 20) : RGB(34, 14, 11), core = hot ? RGB(158, 58, 32) : RGB(62, 24, 17);
             Shade(x, y, w_, h_ / 2, edge, a, core, a);
             Shade(x, y + h_ / 2, w_, h_ / 2, core, a, edge, a);
-            Gdiplus::Pen pen(C(hot ? kWhite : RGB(150, 162, 170), a), std::max(1.0f, 1.6f * s_k));
+            Gdiplus::Pen pen(C(hot ? kTitleGold : kGold, a), std::max(1.0f, 1.6f * s_k));
             g->DrawRectangle(&pen, x, y, w_, h_);
         }
-        // Dark glass in two thin lines, a knot at each corner (or, for a bar, at each end).
+        // Dark glass in a fine gold line, a diamond at each corner (or, for a bar, at each end).
         void Frame(float x, float y, float w_, float h_, float dark, bool bar = false)
         {
-            const float u = std::max(1.0f, 2 * s_k), in = 9 * s_k, r = 17 * s_k;
-            Shade(x, y, w_, h_ / 2, kBlack, dark, RGB(20, 17, 13), dark);
-            Shade(x, y + h_ / 2, w_, h_ / 2, RGB(20, 17, 13), dark, kBlack, dark);
-            Gdiplus::Pen outer(C(RGB(0, 0, 0), 0.9f), u * 2), inner(C(RGB(150, 156, 154), 0.35f), u);
+            const float u = std::max(1.0f, std::floor(2 * s_k)), r = 9 * s_k;
+            Shade(x, y, w_, h_ / 2, kBlack, dark, RGB(18, 14, 14), dark);
+            Shade(x, y + h_ / 2, w_, h_ / 2, RGB(18, 14, 14), dark, kBlack, dark);
+            Gdiplus::Pen outer(C(RGB(0, 0, 0), 0.8f), u * 3), inner(C(kGold, 0.60f), u);
             g->DrawRectangle(&outer, x, y, w_, h_);
-            g->DrawRectangle(&inner, x + in, y + in, w_ - in * 2, h_ - in * 2);
-            if (bar)
-            {
-                Knot(x + in / 2, y + h_ / 2, r, -kPi / 2);
-                Knot(x + w_ - in / 2, y + h_ / 2, r, kPi / 2);
-                return;
-            }
-            for (int i = 0; i < 4; i++)
-                Knot(i & 1 ? x + w_ - in / 2 : x + in / 2, i & 2 ? y + h_ - in / 2 : y + in / 2, r, (i & 1 ? kPi / 4 : -kPi / 4) * (i & 2 ? 3 : 1));
+            g->DrawRectangle(&inner, x, y, w_, h_);
+            for (int i = 0; i < (bar ? 2 : 4); i++)
+                Knot(i & 1 ? x + w_ : x, bar ? y + h_ / 2 : i & 2 ? y + h_ : y, r);
         }
     };
 
-    // ---- Lettering: soft humanist letters, as the game's menus have. Candara's own figures
-    // hang below the line, so figures are Calibri's ----
+    // ---- Lettering: wide serif letters, as the game's menus have (a Bookman; Georgia is the
+    // nearest every Windows has, and as its figures hang below the line, those are Palatino's) ----
     inline Gdiplus::Font& Font(float px, bool figures)
     {
         static std::map<std::pair<int, bool>, std::unique_ptr<Gdiplus::Font>> cache;
         auto& f = cache[{ int(px * 4), figures }];
-        for (const wchar_t* name : { figures ? L"Calibri" : L"Candara", L"Segoe UI", L"Arial" })
+        for (const wchar_t* name : { L"Bookman Old Style", figures ? L"Palatino Linotype" : L"Georgia", L"Segoe UI", L"Arial" })
             if (!f)
             {
                 Gdiplus::FontFamily family(name);
@@ -423,8 +358,7 @@ namespace blades::ui
     {
         const std::wstring caps = Upper(text);
         const float drop = std::max(1.0f, size * s_k * 0.045f);
-        if (fill != kBlack)   // (dark letters on the silver have no shadow)
-            for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 4; i++)
                 Text(c, { size }, x + (i & 1 ? drop : -drop * 0.5f), y + (i & 2 ? drop : -drop * 0.5f), room, kBlack, caps, align, 0.5f);
         return Text(c, { size }, x, y, room, fill, caps, align);
     }
@@ -464,20 +398,20 @@ namespace blades::ui
                     c.Blend(x, y + top, RGB(p[2], p[1], p[0]), 1);
                 }
         }
-        // Darker towards the foot and the left, where the menu is.
-        c.Shade(0, 0, W, 400 * k, kBlack, 0, kBlack, 0.50f);
-        c.Rect(0, 400 * k, W, H - 400 * k, kBlack, 0.50f);
+        // Dark behind the menu: the picture's own lettering would run through the options.
+        c.Shade(0, 330 * k, W, 230 * k, kBlack, 0, kBlack, 1);
+        c.Rect(0, 560 * k, W, H - 560 * k, kBlack, 1);
         c.Fade(0, 0, 900 * k, H, kBlack, 0.62f, kBlack, 0);
         c.Frame((kPanelX - 30) * k, (kPanelY - 14) * k, (1890 - kPanelX + 30) * k, (948 - kPanelY + 14) * k, 0.60f);
         c.Frame(30 * k, 962 * k, 1860 * k, 104 * k, 0.66f, true);
         const float y = c.Band(kBandH * k);
-        Carved(c, 27, 34 * k, y - 15 * k, kBlack, L"Blades of Time");
-        Text(c, { 24 }, 34 * k, y + 17 * k, 0, kBlack, L"Recompiled for PC");
-        Text(c, { 26 }, 1886 * k, y, 0, kBlack, version, TA_RIGHT);
+        Carved(c, 30, 34 * k, y - 19 * k, kTitleGold, L"Blades of Time");
+        Text(c, { 25 }, 34 * k, y + 21 * k, 0, kSilver, L"Recompiled for PC");
+        Text(c, { 24 }, 1886 * k, y, 0, kSilver, version, TA_RIGHT);
         c.Finish();
     }
 
-    // The page with its section open: the section's name on the plate.
+    // The page with its section open: the section's name between two spears.
     inline void PaintSection(const std::wstring& name, int index, int count)
     {
         (void)index;
@@ -486,9 +420,11 @@ namespace blades::ui
             return;
         Canvas& c = *s_wall;
         c.Copy(*s_page, 0, 0);
-        const float k = s_k, e = kBandH - 6, y = (kBandH * 0.48f + e) * 0.5f * k;
-        c.TitlePlate(960 * k, y, 290 * k, 36 * k);
-        Carved(c, 58, 960 * k, y, kWhite, name, TA_CENTER, 480 * k);
+        const float k = s_k, y = kBandH * 0.5f * k, half = Width(name, { 74 }) / 2;
+        c.TitlePlate(960 * k, y, half + 62 * k, 38 * k);
+        const float drop = std::max(1.0f, 3 * k);
+        Text(c, { 74 }, 960 * k + drop, y + drop, 0, kBlack, name, TA_CENTER, 0.8f);
+        Text(c, { 74 }, 960 * k, y, 0, kTitleGold, name, TA_CENTER);
         c.Finish();
     }
 
@@ -546,11 +482,11 @@ namespace blades::ui
             c.Fade(0, 0, w / 2, h, kBlack, 0, kBlack, 0.62f);
             c.Fade(w / 2, 0, w / 2, h, kBlack, 0.62f, kBlack, 0);
             const float room = w - 60 * k;
-            if (Style s{ 28 }; Width(text, s) <= room)
+            if (Style s{ 26 }; Width(text, s) <= room)
                 Text(c, s, w / 2, mid, 0, kWhite, text, TA_CENTER);
             else
             {
-                s.size = 23;
+                s.size = 22;
                 size_t cut = text.rfind(L' ', text.size() / 2 + 8);
                 cut = cut == std::wstring::npos ? text.size() : cut;
                 Text(c, s, w / 2, mid - 12 * k, room, kWhite, text.substr(0, cut), TA_CENTER);
@@ -567,7 +503,10 @@ namespace blades::ui
         {
             if (d.on || lit)
                 c.Lit(30 * k, h * 0.12f, w - 30 * k, h * 0.76f, d.on ? 1 : 0.45f);
-            Carved(c, 41, (w + 30 * k) / 2, mid, d.on || lit ? kWhite : kBone, text, TA_CENTER, w - 80 * k);
+            // Right-aligned beside the spear, as the main menu's.
+            if (d.on)
+                c.Spear(w - 108 * k, mid, 21 * k, 1);
+            Carved(c, 38, w - 170 * k, mid, d.on || lit ? kWhite : kBone, text, TA_RIGHT, w - 200 * k);
             return;
         }
         if (d.kind == Kind::Foot || d.kind == Kind::Play)
@@ -586,23 +525,23 @@ namespace blades::ui
         if (lit)
             c.Lit(4 * k, h * 0.07f, w - 8 * k, h * 0.86f);
         const float y = mid - k;
-        const Style name{ 32 }, plain{ 30 };
+        const Style name{ 29 }, plain{ 28 };
         Text(c, name, vx - 26 * k, y, (kValueX - 60) * k, !enabled ? kOff : lit ? kWhite : kBone, text, TA_RIGHT);
         const COLORREF ink = lit ? kWhite : kBone;
         if (d.kind == Kind::Slider)
         {
-            // The game's volume bar: white silver in a thin case, a knot at either end.
+            // A bar: gold in a thin gold case, a diamond at either end.
             const float sx = kSliderX * k, full = kSliderW * k, x = sx + full * float(d.value - d.lo) / float(std::max(1, d.hi - d.lo)), t = std::round(8 * k), n = std::max(1.0f, 1.6f * k);
-            c.Rect(sx - n * 3, y - t - n * 3, full + n * 6, t * 2 + n * 6, RGB(6, 10, 14));
+            c.Rect(sx - n * 3, y - t - n * 3, full + n * 6, t * 2 + n * 6, RGB(8, 6, 6));
             {
-                Gdiplus::Pen pen(C(lit ? kIce : RGB(128, 156, 170)), n);
+                Gdiplus::Pen pen(C(lit ? kIce : RGB(140, 110, 70)), n);
                 c.g->DrawRectangle(&pen, sx - n * 1.5f, y - t - n * 1.5f, full + n * 3, t * 2 + n * 3);
             }
-            c.Shade(sx, y - t, full, t * 2, RGB(20, 24, 28), 1, RGB(44, 50, 56), 1);
+            c.Shade(sx, y - t, full, t * 2, RGB(22, 16, 14), 1, RGB(44, 34, 28), 1);
             if (x > sx + 1)
-                c.Shade(sx, y - t, x - sx, t * 2, RGB(246, 246, 244), 1, RGB(190, 194, 198), 1);
+                c.Shade(sx, y - t, x - sx, t * 2, RGB(246, 216, 152), 1, RGB(176, 122, 58), 1);
             for (int side : { -1, 1 })
-                c.Knot((side < 0 ? sx : sx + full) + side * 15 * k, y, 13 * k, side * kPi / 2, lit ? kWhite : kSilver);
+                c.Knot((side < 0 ? sx : sx + full) + side * 12 * k, y, 11 * k, lit ? kWhite : kGold);
             Text(c, plain, vx + vw - 14 * k, y, 0, ink, std::to_wstring(d.value) + d.suffix, TA_RIGHT);
             return;
         }

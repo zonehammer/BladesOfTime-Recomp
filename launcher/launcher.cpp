@@ -1591,7 +1591,7 @@ namespace
         Check(kAniso, L"16x texture filtering", ini.Get("anisotropic_filtering", 1) != 0, L"Sharper floors and walls seen at an angle; costs very little.");
 
         AddSection(L"Performance", L"Frame rate and shader loading.");
-        int fps = ini.Get("fps", GAME_DWG3 ? 60 : 30), fpsIndex = -1;
+        int fps = ini.Get("fps", GAME_DWG3 || GAME_BLADES ? 60 : 30), fpsIndex = -1;
         for (size_t i = 0; i < s_fpsValues.size(); i++)
             if (s_fpsValues[i] == fps)
                 fpsIndex = int(i);

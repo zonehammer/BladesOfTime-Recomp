@@ -34,7 +34,7 @@ namespace blades::options
         std::atomic<int> s_monitorHz{ 0 };   // read once, when "match monitor" is first used
         std::atomic<bool> s_vsyncRunning{ false };   // V-Sync as the screen has it now
         std::atomic<float> s_pacedFps{ 0 };   // the frame limiter's target when frames are paced to the display (0: none)
-        std::atomic<int> s_fps{ GAME_DWG3 ? 60 : 30 };
+        std::atomic<int> s_fps{ GAME_DWG3 || GAME_BLADES ? 60 : 30 };
         std::atomic<int> s_fpsOverride{ 0 };   // video mode: temporary 30 FPS (not saved)
         std::atomic<int> s_cutsceneFps{ 1 };   // in-game cutscenes at 30 FPS
         std::atomic<bool> s_inCutscene{ false };
