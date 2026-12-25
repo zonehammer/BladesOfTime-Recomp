@@ -439,8 +439,8 @@ namespace
                 return;
             font->Scale = kOverlayFontPx / face.em;
             for (int c = 33; c < 127; c++)
-                if (const auto& g = face.glyph[size_t(c)]; g.there && g.w)
-                    letters.push_back({ font, io.Fonts->AddCustomRectFontGlyph(font, ImWchar(c), g.w, g.h, float(g.step), ImVec2(float(g.left), float(g.top))), &g });
+                if (const auto& g = face.glyph[size_t(c)]; g.there && g.w)   // with an empty edge: ImGui packs these side by side
+                    letters.push_back({ font, io.Fonts->AddCustomRectFontGlyph(font, ImWchar(c), g.w + 4, g.h + 4, float(g.step), ImVec2(float(g.left - 2), float(g.top - 2))), &g });
             s_gameFonts.push_back({ face.em, font });
         }
         unsigned char* pixels = nullptr;
@@ -451,8 +451,14 @@ namespace
             const ImFontAtlasCustomRect* r = io.Fonts->GetCustomRectByIndex(l.rect);
             if (!pixels || !r->IsPacked())
                 continue;
+            for (int y = 0; y < l.from->h + 4; y++)
+                for (int x = 0; x < l.from->w + 4; x++)
+                {
+                    uint8_t* to = pixels + (size_t(r->Y + y) * size_t(wide) + size_t(r->X + x)) * 4;
+                    to[0] = to[1] = to[2] = 255, to[3] = 0;
+                }
             for (int y = 0; y < l.from->h; y++)
-                std::memcpy(pixels + (size_t(r->Y + y) * size_t(wide) + r->X) * 4, &art.letters.rgba[(size_t(l.from->y + y) * size_t(art.letters.w) + size_t(l.from->x)) * 4], size_t(l.from->w) * 4);
+                std::memcpy(pixels + (size_t(r->Y + y + 2) * size_t(wide) + r->X + 2) * 4, &art.letters.rgba[(size_t(l.from->y + y) * size_t(art.letters.w) + size_t(l.from->x)) * 4], size_t(l.from->w) * 4);
         }
         // Theirs are placed from the line they stand on, ImGui's from the top.
         for (auto& [em, font] : s_gameFonts)

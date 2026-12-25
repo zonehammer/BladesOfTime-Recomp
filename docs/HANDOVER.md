@@ -35,6 +35,15 @@ recomp. Title ID 4B4E0838, Dagor engine, Squirrel scripts. Nothing is pushed unt
   13 = a heal point), with `::combo1_available` and `::combo2_available` for the seals. `hero.rage` is a leftover that only
   Outbreak uses: filling it does nothing in the story. Spells must be unlocked at a shrine and only work in a fight.
 
+## The launcher's and the F1 menu's look
+
+Both have the same page (1920 x 1080 units), after the game's main menu, options and chapter screens.
+`launcher/gameart.h` reads the artwork and letters from the player's disc when they start
+(`game/extracted/ui`: `menu.ddsx`, `select.ddsx`, `logo.ddsx`, `fonts.1080.bin`); nothing of it is in the
+repository, and without the files both draw plain shapes and use a system font. The launcher draws in
+`launcher/menu_ui.h`, the F1 menu in `runtime/src/gpu/xenia_bridge.cpp` (`DrawSettings`; the letters go into
+ImGui's font picture in `LoadGameLetters`). Change a position in both.
+
 ## Causes worth knowing for other recomps
 
 - Over-bright picture: the game reads its exposure from a small k_8 resolve on the CPU, which needs a readback.
