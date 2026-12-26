@@ -27,6 +27,8 @@ recomp. Title ID 4B4E0838, Dagor engine, Squirrel scripts. Nothing is pushed unt
 - Outfit numbers: 0 base, 2 winter, 4 Skyguard, 5 dragon, 6 Zero, 7 Michelle. 1 and 3 were switched off by the
   developers and are not offered; their copy files (`hero_clone_summer`, `hero_clone_schoolgirl`) describe Zero's and
   Michelle's time rewind copies instead.
+- One kind of sword is loaded at a time (`set_weapon_model_number`). A time rewind's copy (`CloneHeroChar`) sets it too,
+  so it must wear the same look as she does. In 0.1.0 it didn't, and the game stopped at the next scene or change of weapon.
 - As Zero or Michelle, story scenes still show Ayumi: they have no scene models of their own.
 
 ## The rage gauge

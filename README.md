@@ -70,6 +70,8 @@ Not tested yet: the later chapters, the online Outbreak mode, handheld PCs and L
 
 ## What's new
 
+**0.1.1** fixes a crash after a time rewind when you had chosen another look for Ayumi's swords.
+
 **0.1.0** is the first release: everything in the Features table above.
 
 ## Installing (Windows 10/11, 64-bit)

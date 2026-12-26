@@ -276,10 +276,14 @@ namespace blades::data
         // The game takes the dragon form off outside its level, unless it is the chosen one.
         int KeepDragon(std::string& nut) { return ReplaceAll(nut, "if(hmodel == 5 && ", "if(hmodel == 5 && ::recomp_pick(0) != 4 && "); }
         // Only the look: what the swords do is that of the ones she carries. Zero has his own.
+        // The game keeps one kind of sword loaded, and the copies a time rewind leaves make theirs
+        // the same way she does. So all of them wear the look she was made with: a copy with the
+        // swords she carries had hers put away, and the game stopped when it next needed them.
         const char* const kSwords =
+            "recomp_sword_look <- 0;\r\n"
             "function recomp_sword(item)\r\n"
             "{\r\n"
-            "  local n = ::recomp_pick(1);\r\n"
+            "  local n = ::recomp_sword_look;\r\n"
             "  if (n < 1 || n > 9 || ::isOutbreakMode())\r\n"
             "    return item;\r\n"
             "  local name = [\"sword0\", \"sword1\", \"sword2\", \"sword3\", \"sword4\", \"sword5\", \"sword6\", \"sword7\", \"sword_vicar\"][n - 1];\r\n"
@@ -299,7 +303,8 @@ namespace blades::data
             // The book's way in takes the same path, with who she is now.
             nut.insert(open + 1, "\r\n    if (::slotEquipped[::equip_slot_weapon] in ::collectionItems)\r\n"
                                  "      initWeaponFromItem(::collectionItems[::slotEquipped[::equip_slot_weapon]], ::get_hero_model_number());\r\n    return;");
-            nut.insert(at + 1, "\r\n    if (this == ::mainHero && !::is_multiplayer)\r\n    {\r\n      item = ::recomp_sword(item);\r\n"
+            nut.insert(at + 1, "\r\n    if (!::is_multiplayer)\r\n    {\r\n      if (this == ::mainHero && !baseWeapon)\r\n"
+                               "        ::recomp_sword_look = ::recomp_pick(1);\r\n      item = ::recomp_sword(item);\r\n"
                                "      hmodel = ::get_hero_model_number();\r\n    }");
             nut.insert(hero + 1, kSwords);
             return 1;
