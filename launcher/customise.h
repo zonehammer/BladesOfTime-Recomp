@@ -190,7 +190,7 @@ namespace blades::customise
         IWICBitmapDecoder* decoder = nullptr;
         IWICBitmapFrameDecode* frame = nullptr;
         IWICBitmapScaler* scaler = nullptr;
-        IWICFormatConverter* rgba = nullptr;
+        IWICFormatConverter *even = nullptr, *rgba = nullptr;
         UINT w = 0, h = 0;
         if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) &&
             SUCCEEDED(wic->CreateDecoderFromFilename(file, nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &decoder)) &&
@@ -198,16 +198,19 @@ namespace blades::customise
         {
             const double k = std::min(1.0, 1024.0 / std::max(w, h));
             const UINT tw = std::max(1u, UINT(w * k)), th = std::max(1u, UINT(h * k));
-            if (SUCCEEDED(wic->CreateFormatConverter(&rgba)) &&
-                SUCCEEDED(rgba->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
-                SUCCEEDED(wic->CreateBitmapScaler(&scaler)) && SUCCEEDED(scaler->Initialize(rgba, tw, th, WICBitmapInterpolationModeFant)))
+            // The scaler may hand out blue before red whatever it is given, so the order is set last.
+            if (SUCCEEDED(wic->CreateFormatConverter(&even)) &&
+                SUCCEEDED(even->Initialize(frame, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
+                SUCCEEDED(wic->CreateBitmapScaler(&scaler)) && SUCCEEDED(scaler->Initialize(even, tw, th, WICBitmapInterpolationModeFant)) &&
+                SUCCEEDED(wic->CreateFormatConverter(&rgba)) &&
+                SUCCEEDED(rgba->Initialize(scaler, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
             {
                 Picture p{ int(tw), int(th) };
-                if (SUCCEEDED(scaler->CopyPixels(nullptr, tw * 4, UINT(p.rgba.size()), p.rgba.data())))
+                if (SUCCEEDED(rgba->CopyPixels(nullptr, tw * 4, UINT(p.rgba.size()), p.rgba.data())))
                     out = std::move(p);
             }
         }
-        for (IUnknown* u : std::initializer_list<IUnknown*>{ scaler, rgba, frame, decoder, wic })
+        for (IUnknown* u : std::initializer_list<IUnknown*>{ rgba, scaler, even, frame, decoder, wic })
             if (u)
                 u->Release();
         return out;
